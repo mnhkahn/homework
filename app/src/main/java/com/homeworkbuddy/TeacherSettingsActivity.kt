@@ -93,7 +93,7 @@ private fun TeacherSettingsScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("设备网关连接", fontSize = 30.sp)
-        Text("先在 cyeam-cli 登录，执行 cyeam device pair 生成一次性配对二维码，再扫码连接独立网关。设备可通过互联网连接，无需与服务器处于同一局域网。")
+        Text("用微软账号登录 homework.cyeam.com/parent，在「学习平板」点「开始配对」，将配对信息粘贴到下方，再点「保存并连接」。也可以在已登录同一账号的电脑上运行 cyeam device pair，用平板扫描生成的二维码。")
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("连接状态：${connection.status}")

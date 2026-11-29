@@ -415,7 +415,11 @@ private fun HomeworkBuddyApp() {
     val taskCache = remember(context) { HomeworkCacheStore(context) }
     val activityStore = remember(context) { HomeworkActivityStore(context) }
     val scope = rememberCoroutineScope()
-    var childName by remember { mutableStateOf(context.getSharedPreferences("profile", Context.MODE_PRIVATE).getString("child_name", "") ?: "") }
+    val profile = remember(context) { context.getSharedPreferences("profile", Context.MODE_PRIVATE) }
+    var childName by remember { mutableStateOf(profile.getString("child_name", "") ?: "") }
+    var showParentGuide by remember {
+        mutableStateOf(childName.isBlank() && !demoMode && !profile.getBoolean("parent_guide_seen", false))
+    }
     // The home screen must only show work returned by the family service.  Keeping
     // preview tasks here made a fictional completed homework item survive a sync
     // with an otherwise empty board.
@@ -893,7 +897,8 @@ private fun HomeworkBuddyApp() {
         }
     }
     val requestNotificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    LaunchedEffect(connected) {
+    LaunchedEffect(connected, showNameDialog) {
+        if (showNameDialog) return@LaunchedEffect
         if (BuildConfig.PLAY_DISTRIBUTION && (!connected || demoMode)) return@LaunchedEffect
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestNotificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -1116,12 +1121,26 @@ private fun HomeworkBuddyApp() {
     }
 
     HomeTheme {
-        if (showNameDialog) NameDialog(
-            onDemo = if (BuildConfig.PLAY_DISTRIBUTION) {
-                { PlayDemo.setEnabled(context, true); activity?.recreate() }
-            } else null,
-            onSaved = { name -> context.getSharedPreferences("profile", Context.MODE_PRIVATE).edit().putString("child_name", name).apply(); childName = name; showNameDialog = false; if (!connected) showConnectionDialog = true }
-        )
+        if (showNameDialog) {
+            Surface(Modifier.fillMaxSize()) {}
+            if (showParentGuide) {
+                ParentWelcomeGuide(finishLabel = "开始设置平板") {
+                    profile.edit().putBoolean("parent_guide_seen", true).apply()
+                    showParentGuide = false
+                }
+            } else NameDialog(
+                onDemo = if (BuildConfig.PLAY_DISTRIBUTION) {
+                    { PlayDemo.setEnabled(context, true); activity?.recreate() }
+                } else null,
+                onSaved = { name ->
+                    profile.edit().putString("child_name", name).apply()
+                    childName = name
+                    showNameDialog = false
+                    if (!connected) showConnectionDialog = true
+                },
+            )
+            return@HomeTheme
+        }
         if (showConnectionDialog) ConnectionDialog(
             expired = authorizationExpired,
             checkingAuthorization = checkingAuthorization,
@@ -2161,7 +2180,7 @@ private fun formatStudyDuration(seconds: Long): String {
 
 @Composable private fun EmptyTaskState(modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(26.dp)).background(Leaf), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("🎉", fontSize = 58.sp); Spacer(Modifier.height(12.dp)); Text("今天还没有作业", fontSize = 26.sp, fontWeight = FontWeight.Medium); Text("Trello 上截止日期为今天的作业会显示在这里。", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("🎉", fontSize = 58.sp); Spacer(Modifier.height(12.dp)); Text("今天还没有作业", fontSize = 26.sp, fontWeight = FontWeight.Medium); Text("请家长在 Trello 看板的「待完成」里新建卡片，把截止日期设为今天，再回到这里刷新。", color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 

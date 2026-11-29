@@ -259,6 +259,8 @@ private fun ParentGate(activity: KioskSettingsActivity) {
 
 @Composable
 private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
+    var showGuide by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    if (showGuide) ParentWelcomeGuide(finishLabel = "返回家长设置") { showGuide = false }
     if (BuildConfig.PLAY_DISTRIBUTION) {
         LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 24.dp),
@@ -269,6 +271,7 @@ private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
                 TextButton(onClick = activity::finish) { Text("返回作业") }
                 Text("家长设置", fontSize = 28.sp, fontWeight = FontWeight.Medium)
             }
+            item { TextButton(onClick = { showGuide = true }) { Text("家长使用指南") } }
             item { ParentTotpSettings(onChanged = { ParentPinStore(activity).clearSession() }) }
             item { PreviewRequirementsSettings(activity) }
             item { TextButton(onClick = { openPlayPrivacyPolicy(activity) }) { Text("隐私政策") } }
@@ -316,6 +319,7 @@ private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
                 }
             }
         }
+        item { TextButton(onClick = { showGuide = true }) { Text("家长使用指南") } }
         item { ParentTotpSettings(onChanged = { ParentPinStore(activity).clearSession() }) }
         item { PreviewRequirementsSettings(activity) }
         item { HeadPoseHistoryCard() }
@@ -386,7 +390,7 @@ private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
                                 message = "无法打开无障碍设置：${it.message}"
                             }
                     }) { Text("配置屏幕截图权限") }
-                    Button(onClick = { activity.startActivity(Intent(activity, TeacherSettingsActivity::class.java)) }, modifier = Modifier.padding(top = 10.dp)) { Text("配置李老师连接") }
+                    Button(onClick = { activity.startActivity(Intent(activity, TeacherSettingsActivity::class.java)) }, modifier = Modifier.padding(top = 10.dp)) { Text("配置设备网关连接") }
                 }
             }
         }

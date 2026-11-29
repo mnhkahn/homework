@@ -2,7 +2,7 @@
 
 ## 应用访问
 
-The app UI is in Simplified Chinese. On first launch, tap “体验示例” (Try demo) on the nickname prompt. No login, token, or credentials are required for sample assignments.
+The app UI is in Simplified Chinese. On first launch, tap “跳过指南” (Skip guide), then tap “体验示例” (Try demo) on the nickname prompt. No login, token, or credentials are required for sample assignments.
 
 1. Open “口算练习” (Arithmetic practice) or “写一句观察日记” (Write an observation).
 2. Tap “开始做” (Start) and then “完成并提交” (Finish and submit).
