@@ -1038,7 +1038,7 @@ private fun HomeworkBuddyApp() {
                 // Replace only today's live queue; settled day marks live in
                 // their own ledger and are not affected by this cleanup.
                 completionHistory.clearDay(today, preserveEarlyCompletions = true)
-                completionHistory.noteTasks(merged, today)
+                completionHistory.noteTasks(tasksDueOn(merged, today), today)
                 historyRevision++
                 connectionError = null
                 runCatching { api.reminderTasks() }.onSuccess { planned ->
@@ -1385,7 +1385,9 @@ private fun HomeworkBuddyApp() {
                                 CompletionHistoryStore(context).noteTasks(listOf(current))
                                 CompletionHistoryStore(context).recordCompletion(current.id, System.currentTimeMillis() / 1_000, current.dueDate.atTime(current.deadline).atZone(ZoneId.systemDefault()).toEpochSecond(), current.startedAtEpochSeconds, if (recordedAudioUri != null) recordedAudioElapsedSeconds else elapsedSeconds, recordedAudioUri)
                                 advanceAfterCompletion(current.id, recordedAudioUri ?: attachments.first().toString())
-                                celebration = CelebrationEvent(current.title, current.dueDate == LocalDate.now() && tasks.isNotEmpty() && tasks.all { it.status.isSubmitted }, current.dueDate.isAfter(LocalDate.now()), current.submitsCorrection)
+                                val today = LocalDate.now()
+                                val todayQueue = tasksDueOn(tasks, today)
+                                celebration = CelebrationEvent(current.title, current.dueDate == today && todayQueue.isNotEmpty() && todayQueue.all { it.status.isSubmitted }, current.dueDate.isAfter(today), current.submitsCorrection)
                                 refreshRequest++
                                 showCameraConfirm = false; pendingPhotos = emptyList(); deletePendingHomeworkRecording(context, pendingAudio); pendingAudio = null; recordedAudioUri = null
                             }
@@ -1432,7 +1434,9 @@ private fun HomeworkBuddyApp() {
                                 CompletionHistoryStore(context).noteTasks(listOf(current))
                                 CompletionHistoryStore(context).recordCompletion(current.id, System.currentTimeMillis() / 1_000, current.dueDate.atTime(current.deadline).atZone(ZoneId.systemDefault()).toEpochSecond(), current.startedAtEpochSeconds, elapsedSeconds)
                                 advanceAfterCompletion(current.id)
-                                celebration = CelebrationEvent(current.title, current.dueDate == LocalDate.now() && tasks.isNotEmpty() && tasks.all { it.status.isSubmitted }, current.dueDate.isAfter(LocalDate.now()), current.submitsCorrection)
+                                val today = LocalDate.now()
+                                val todayQueue = tasksDueOn(tasks, today)
+                                celebration = CelebrationEvent(current.title, current.dueDate == today && todayQueue.isNotEmpty() && todayQueue.all { it.status.isSubmitted }, current.dueDate.isAfter(today), current.submitsCorrection)
                                 refreshRequest++
                                 showTextSubmission = false; submissionText = ""
                             }
@@ -1665,8 +1669,9 @@ private fun HomeworkHome(slogan: String, onExitDemo: (() -> Unit)?, todayTasks: 
     }
 
     val reviewSyncError = reviewError?.let { "批改状态同步失败，请点击刷新重试" }
-    val todayEstimatedSeconds = todayTasks.sumOf { it.estimatedMinutes.coerceAtLeast(0) * 60 }
-    val completedEstimatedSeconds = todayTasks.filter { it.status.isSubmitted }
+    val todayScheduledTasks = tasksDueOn(todayTasks, LocalDate.now())
+    val todayEstimatedSeconds = todayScheduledTasks.sumOf { it.estimatedMinutes.coerceAtLeast(0) * 60 }
+    val completedEstimatedSeconds = todayScheduledTasks.filter { it.status.isSubmitted }
         .sumOf { it.estimatedMinutes.coerceAtLeast(0) * 60 }
     val todayElapsedSeconds = (completedEstimatedSeconds + activeElapsedSeconds).coerceAtMost(todayEstimatedSeconds)
     val showReview: (HomeworkTask) -> Unit = { reviewTask = it }

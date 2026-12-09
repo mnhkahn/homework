@@ -38,6 +38,9 @@ class FlowerCalendar(context: Context) {
     }
 }
 
+internal fun tasksDueOn(tasks: List<HomeworkTask>, date: LocalDate): List<HomeworkTask> =
+    tasks.filter { it.dueDate == date }
+
 internal fun allHomeworkCompleted(records: List<CompletionRecord>): Boolean =
     records.isNotEmpty() && records.all { it.completedAtEpochSeconds != null }
 

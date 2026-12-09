@@ -180,8 +180,8 @@ class HomeworkApi(private val context: Context) {
         val todo = cards(prefs.getString(TODO_LIST, "") ?: "", TaskStatus.TODO, dueOn = today)
         val done = cards(prefs.getString(DONE_LIST, "") ?: "", TaskStatus.COMPLETED, dueOn = today)
             .filter { task -> task.completedAtEpochSeconds?.let(::dateAt) == today }
-        val corrected = correctedTasks().filter { it.dueDate == LocalDate.now(HOMEWORK_ZONE) || it.completedAtEpochSeconds?.let(::dateAt) == LocalDate.now(HOMEWORK_ZONE) }
-        return (correctionTasks() + todo + done + corrected).distinctBy { it.id }
+        val corrected = correctedTasks(dueOn = today)
+        return (correctionTasks(dueOn = today) + todo + done + corrected).distinctBy { it.id }
             .sortedBy { it.deadline }
     }
 
@@ -389,7 +389,7 @@ class HomeworkApi(private val context: Context) {
         return (0 until value.length()).mapNotNull { index ->
             val item = value.getJSONObject(index)
             val due = item.optString("due").takeIf { it.isNotBlank() && it != "null" }
-                ?: if (status == TaskStatus.NEEDS_CORRECTION || status == TaskStatus.CORRECTED) now.toOffsetDateTime().toString() else return@mapNotNull null
+                ?: if (dueOn == null && (status == TaskStatus.NEEDS_CORRECTION || status == TaskStatus.CORRECTED)) now.toOffsetDateTime().toString() else return@mapNotNull null
             val deadline = runCatching { OffsetDateTime.parse(due).atZoneSameInstant(HOMEWORK_ZONE) }.getOrNull() ?: return@mapNotNull null
             if (dueOn != null && deadline.toLocalDate() != dueOn) return@mapNotNull null
             val taskStatus = if (status == TaskStatus.TODO && !deadline.isAfter(now)) TaskStatus.OVERTIME else status
@@ -551,15 +551,15 @@ class HomeworkApi(private val context: Context) {
         list.id
     }
 
-    private suspend fun correctedTasks(): List<HomeworkTask> = cards(correctedListId(), TaskStatus.CORRECTED)
+    private suspend fun correctedTasks(dueOn: LocalDate? = null): List<HomeworkTask> = cards(correctedListId(), TaskStatus.CORRECTED, dueOn = dueOn)
 
     /** Revalidate the original card before reopening its submission controls. */
     suspend fun taskForCorrection(cardId: String): HomeworkTask = correctionTasks()
         .firstOrNull { it.id == cardId }
         ?: error("这份作业当前不是待改错状态，请刷新作业列表")
 
-    private suspend fun correctionTasks(): List<HomeworkTask> = correctionListId()
-        ?.let { cards(it, TaskStatus.NEEDS_CORRECTION) }.orEmpty()
+    private suspend fun correctionTasks(dueOn: LocalDate? = null): List<HomeworkTask> = correctionListId()
+        ?.let { cards(it, TaskStatus.NEEDS_CORRECTION, dueOn = dueOn) }.orEmpty()
 
     private suspend fun createList(boardId: String, name: String): TrelloOption {
         val value = request("POST", "/boards/${segment(boardId)}/lists", mapOf("name" to name, "pos" to "bottom"))
