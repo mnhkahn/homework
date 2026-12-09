@@ -68,10 +68,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -1387,7 +1390,7 @@ private fun HomeworkBuddyApp() {
                                 advanceAfterCompletion(current.id, recordedAudioUri ?: attachments.first().toString())
                                 val today = LocalDate.now()
                                 val todayQueue = tasksDueOn(tasks, today)
-                                celebration = CelebrationEvent(current.title, current.dueDate == today && todayQueue.isNotEmpty() && todayQueue.all { it.status.isSubmitted }, current.dueDate.isAfter(today), current.submitsCorrection)
+                                celebration = CelebrationEvent(current.title, current.dueDate == today && todayQueue.isNotEmpty() && todayQueue.all { it.hasSubmittedOnce }, current.dueDate.isAfter(today), current.submitsCorrection)
                                 refreshRequest++
                                 showCameraConfirm = false; pendingPhotos = emptyList(); deletePendingHomeworkRecording(context, pendingAudio); pendingAudio = null; recordedAudioUri = null
                             }
@@ -1436,7 +1439,7 @@ private fun HomeworkBuddyApp() {
                                 advanceAfterCompletion(current.id)
                                 val today = LocalDate.now()
                                 val todayQueue = tasksDueOn(tasks, today)
-                                celebration = CelebrationEvent(current.title, current.dueDate == today && todayQueue.isNotEmpty() && todayQueue.all { it.status.isSubmitted }, current.dueDate.isAfter(today), current.submitsCorrection)
+                                celebration = CelebrationEvent(current.title, current.dueDate == today && todayQueue.isNotEmpty() && todayQueue.all { it.hasSubmittedOnce }, current.dueDate.isAfter(today), current.submitsCorrection)
                                 refreshRequest++
                                 showTextSubmission = false; submissionText = ""
                             }
@@ -1669,11 +1672,21 @@ private fun HomeworkHome(slogan: String, onExitDemo: (() -> Unit)?, todayTasks: 
     }
 
     val reviewSyncError = reviewError?.let { "批改状态同步失败，请点击刷新重试" }
-    val todayScheduledTasks = tasksDueOn(todayTasks, LocalDate.now())
-    val todayEstimatedSeconds = todayScheduledTasks.sumOf { it.estimatedMinutes.coerceAtLeast(0) * 60 }
-    val completedEstimatedSeconds = todayScheduledTasks.filter { it.status.isSubmitted }
-        .sumOf { it.estimatedMinutes.coerceAtLeast(0) * 60 }
-    val todayElapsedSeconds = (completedEstimatedSeconds + activeElapsedSeconds).coerceAtMost(todayEstimatedSeconds)
+    val today = LocalDate.now()
+    val weekBadges = remember(weekMarks, reviewTasks, todayTasks, activeElapsedSeconds, today) {
+        weekMarks.map { (date, mark) ->
+            val dateTasks = homeworkTableForDate(reviewTasks, date).ifEmpty {
+                if (date == today) tasksDueOn(todayTasks, today) else emptyList()
+            }
+            date to calendarDayBadge(
+                date = date,
+                today = today,
+                dayTasks = dateTasks,
+                fallbackMark = mark,
+                activeElapsedSeconds = if (date == today) activeElapsedSeconds else 0,
+            )
+        }
+    }
     val showReview: (HomeworkTask) -> Unit = { reviewTask = it }
     Box(
         Modifier
@@ -1706,10 +1719,8 @@ private fun HomeworkHome(slogan: String, onExitDemo: (() -> Unit)?, todayTasks: 
                 verticalAlignment = Alignment.Bottom,
             ) {
                 WeekCalendar(
-                    weekMarks,
+                    weekBadges,
                     selectedDate = selectedDate,
-                    todayElapsedSeconds = todayElapsedSeconds,
-                    todayEstimatedSeconds = todayEstimatedSeconds,
                     onSelectDate = onSelectDate,
                     modifier = Modifier.weight(1f),
                 )
@@ -1867,7 +1878,7 @@ private fun RemoteNoticeCard(notice: RemoteNotice) {
     }
 }
 
-@Composable private fun WeekCalendar(week: List<Pair<LocalDate, DayMark>>, selectedDate: LocalDate, todayElapsedSeconds: Int, todayEstimatedSeconds: Int, onSelectDate: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
+@Composable private fun WeekCalendar(week: List<Pair<LocalDate, CalendarDayBadge>>, selectedDate: LocalDate, onSelectDate: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
     val today = LocalDate.now()
     val dayNames = listOf("一", "二", "三", "四", "五", "六", "日")
     val currentOnSelectDate by rememberUpdatedState(onSelectDate)
@@ -1888,7 +1899,7 @@ private fun RemoteNoticeCard(notice: RemoteNotice) {
                 onHorizontalDrag = { change, amount -> change.consume(); distance += amount },
             )
         }.padding(horizontal = 8.dp, vertical = 8.dp)) {
-        week.forEach { (date, mark) ->
+        week.forEach { (date, badge) ->
             val isToday = date == today
             val isSelected = date == selectedDate
             Column(
@@ -1900,17 +1911,20 @@ private fun RemoteNoticeCard(notice: RemoteNotice) {
                     Text("${date.dayOfMonth}日", fontSize = 13.sp, color = if (isSelected) Color.White else Ink, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(3.dp))
-                when (mark) {
-                    DayMark.FLOWER -> Text("🌸", fontSize = 28.sp)
-                    DayMark.BLACK -> Text("🖤", fontSize = 23.sp)
-                    else -> if (isToday && todayEstimatedSeconds > 0) {
-                        CalendarProgressRing(
-                            elapsedSeconds = todayElapsedSeconds,
-                            estimatedSeconds = todayEstimatedSeconds,
-                            color = if (isSelected) Color.White else Primary,
-                            track = if (isSelected) Color.White.copy(alpha = .28f) else Color(0xFFBED0E8),
+                Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                    when (badge) {
+                        CalendarDayBadge.Flower -> CalendarGoldenFlowerBadge(selected = isSelected)
+                        CalendarDayBadge.Black -> Text("🖤", fontSize = 23.sp)
+                        is CalendarDayBadge.WorkProgress -> CalendarWorkProgressRing(
+                            badge = badge,
+                            selected = isSelected,
                         )
-                    } else Text("·", fontSize = 26.sp, color = if (isSelected) Color.White else Color(0xFF8BA0AA))
+                        is CalendarDayBadge.FlowerProgress -> CalendarFlowerProgressBadge(
+                            badge = badge,
+                            selected = isSelected,
+                        )
+                        CalendarDayBadge.None -> Text("·", fontSize = 26.sp, color = if (isSelected) Color.White else Color(0xFF8BA0AA))
+                    }
                 }
             }
         }
@@ -1918,12 +1932,113 @@ private fun RemoteNoticeCard(notice: RemoteNotice) {
 }
 }
 
-@Composable private fun CalendarProgressRing(elapsedSeconds: Int, estimatedSeconds: Int, color: Color, track: Color) {
-    val progress = (elapsedSeconds.toFloat() / estimatedSeconds.coerceAtLeast(1)).coerceIn(0f, 1f)
-    Canvas(Modifier.size(27.dp)) {
-        val stroke = 3.dp.toPx()
-        drawArc(track, -90f, 360f, false, style = Stroke(stroke))
-        drawArc(color, -90f, progress * 360f, false, style = Stroke(stroke))
+@Composable private fun CalendarWorkProgressRing(badge: CalendarDayBadge.WorkProgress, selected: Boolean) {
+    val track = if (selected) Color.White.copy(alpha = .28f) else Color(0xFFD2E0EE)
+    val arcColor = if (selected) Color.White else Primary
+    val fill = if (selected) Color.White.copy(alpha = .12f) else Color.White.copy(alpha = .78f)
+    val textColor = if (selected) Color.White else Ink
+    Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 3.2.dp.toPx()
+            val inset = stroke / 2f
+            val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+            drawCircle(fill, radius = (size.minDimension - stroke * 2f) / 2f)
+            drawArc(track, -90f, 360f, false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+            val sweep = (badge.progress.coerceIn(0f, 1f) * 360f).takeIf { it > 0f } ?: 0f
+            if (sweep > 0f) {
+                drawArc(arcColor, -90f, sweep, false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+            }
+        }
+        Text("${badge.completedCount}/${badge.totalCount}", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = textColor, maxLines = 1)
+    }
+}
+
+@Composable private fun CalendarFlowerProgressBadge(badge: CalendarDayBadge.FlowerProgress, selected: Boolean) {
+    val track = when {
+        selected -> Color.White.copy(alpha = .30f)
+        badge.hasCorrection -> Color(0xFFF6DEC0)
+        else -> Color(0xFFF5D5E2)
+    }
+    val arcColor = when {
+        selected -> Color.White
+        badge.hasCorrection -> Color(0xFFE58A2E)
+        else -> Color(0xFFE75A8B)
+    }
+    Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 3.dp.toPx()
+            val inset = stroke / 2f
+            val arcSize = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke)
+            drawArc(track, -90f, 360f, false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+            val sweep = (badge.progress.coerceIn(0f, 1f) * 360f).takeIf { it > 0f } ?: 0f
+            if (sweep > 0f) {
+                drawArc(arcColor, -90f, sweep, false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke, cap = StrokeCap.Round))
+            }
+        }
+        Text("🌸", fontSize = 17.sp)
+    }
+}
+
+@Composable private fun CalendarGoldenFlowerBadge(selected: Boolean) {
+    Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val rimStroke = 2.2.dp.toPx()
+            val discRadius = (size.minDimension - rimStroke * 2f) / 2f - 1.dp.toPx()
+            // Soft outer halo so the gold medallion glows gently on both light and blue pills.
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFFFE57F).copy(alpha = if (selected) 0.45f else 0.50f),
+                        Color.Transparent,
+                    ),
+                    center = center,
+                    radius = size.minDimension / 2f,
+                ),
+                radius = size.minDimension / 2f,
+                center = center,
+            )
+            // Warm champagne-to-honey gold medallion disc.
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFFFCEB), Color(0xFFFFE082), Color(0xFFF5B928)),
+                    center = Offset(center.x - discRadius * 0.25f, center.y - discRadius * 0.25f),
+                    radius = discRadius * 1.35f,
+                ),
+                radius = discRadius,
+                center = center,
+            )
+            // Metallic gold rim.
+            drawCircle(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFFFF1A8), Color(0xFFE5A400), Color(0xFFFFD54F), Color(0xFFC98200)),
+                    start = Offset(0f, 0f),
+                    end = Offset(size.width, size.height),
+                ),
+                radius = discRadius,
+                center = center,
+                style = Stroke(width = rimStroke),
+            )
+            // Tiny 4-point sparkles on the rim for a celebratory "all cleared" finish.
+            fun drawSparkle(cx: Float, cy: Float, r: Float, color: Color) {
+                val inner = r * 0.32f
+                val path = Path().apply {
+                    moveTo(cx, cy - r)
+                    lineTo(cx + inner, cy - inner)
+                    lineTo(cx + r, cy)
+                    lineTo(cx + inner, cy + inner)
+                    lineTo(cx, cy + r)
+                    lineTo(cx - inner, cy + inner)
+                    lineTo(cx - r, cy)
+                    lineTo(cx - inner, cy - inner)
+                    close()
+                }
+                drawPath(path, color = color)
+            }
+            drawSparkle(size.width * 0.84f, size.height * 0.18f, 3.6.dp.toPx(), Color(0xFFFFF8D6))
+            drawSparkle(size.width * 0.17f, size.height * 0.80f, 2.4.dp.toPx(), Color(0xFFFFE57F))
+        }
+        Text("🌸", fontSize = 18.sp)
     }
 }
 

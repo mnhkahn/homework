@@ -78,14 +78,6 @@ object VisionExplainUploader {
         output.toByteArray()
     }
 
-    private fun explainEndpoint(websocketUrl: String): String {
-        val websocket = URI(websocketUrl)
-        val scheme = when (websocket.scheme?.lowercase()) {
-            "wss" -> "https"
-            "ws" -> "http"
-            else -> throw IllegalArgumentException("WebSocket 地址无效")
-        }
-        require(!websocket.host.isNullOrBlank()) { "WebSocket 地址无效" }
-        return URI(scheme, websocket.userInfo, websocket.host, websocket.port, "/tablet/v1/photo-check", null, null).toString()
-    }
+    private fun explainEndpoint(connectionUrl: String): String =
+        TeacherPairing.endpointUrl(connectionUrl, "/tablet/v1/photo-check")
 }

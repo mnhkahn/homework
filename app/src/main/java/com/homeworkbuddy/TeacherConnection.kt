@@ -10,15 +10,13 @@ import android.os.IBinder
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.Response
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.time.Instant
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledFuture
@@ -36,8 +34,12 @@ object TeacherDeviceStore {
 
     fun config(context: Context): TeacherConnectionConfig? {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val url = prefs.getString(WS_URL, null) ?: return null
-        if (!TeacherPairing.canReuseStoredConnection(url, prefs.getString(SERVICE, null))) return null
+        val rawUrl = prefs.getString(WS_URL, null) ?: return null
+        if (!TeacherPairing.canReuseStoredConnection(rawUrl, prefs.getString(SERVICE, null))) return null
+        val url = TeacherPairing.normalizeConnectionUrl(rawUrl)
+        if (url != rawUrl) {
+            prefs.edit().putString(WS_URL, url).putString(SERVICE, TeacherPairing.SERVICE).apply()
+        }
         val token = prefs.getString(TOKEN, null)?.let(TeacherTokenCipher::decrypt)?.takeIf { it.isNotBlank() } ?: return null
         return TeacherConnectionConfig(
             prefs.getString(DEVICE_ID, defaultDeviceId(context)) ?: defaultDeviceId(context),
@@ -48,7 +50,8 @@ object TeacherDeviceStore {
     }
 
     @Synchronized fun save(context: Context, config: TeacherConnectionConfig) {
-        require(TeacherPairing.isConnectionUrl(config.websocketUrl) && config.token.isNotBlank())
+        val normalizedUrl = TeacherPairing.normalizeConnectionUrl(config.websocketUrl)
+        require(config.token.isNotBlank())
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val editor = prefs.edit()
         editor
@@ -56,7 +59,7 @@ object TeacherDeviceStore {
             .remove(REPAIR_REQUIRED)
             .putString(DEVICE_ID, config.deviceId)
             .putString(DEVICE_NAME, config.deviceName)
-            .putString(WS_URL, config.websocketUrl)
+            .putString(WS_URL, normalizedUrl)
             .putString(TOKEN, TeacherTokenCipher.encrypt(config.token))
             .apply()
     }
@@ -77,7 +80,8 @@ object TeacherDeviceStore {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val url = prefs.getString(WS_URL, null) ?: return
         if (TeacherPairing.canReuseStoredConnection(url, prefs.getString(SERVICE, null))) {
-            prefs.edit().putString(SERVICE, TeacherPairing.SERVICE).commit()
+            val normalizedUrl = TeacherPairing.normalizeConnectionUrl(url)
+            prefs.edit().putString(WS_URL, normalizedUrl).putString(SERVICE, TeacherPairing.SERVICE).commit()
         } else {
             prefs.edit().remove(WS_URL).remove(TOKEN).remove(SERVICE)
                 .putBoolean(REPAIR_REQUIRED, true).commit()
@@ -157,15 +161,20 @@ object TeacherPairingClient {
 }
 
 class TeacherConnectionService : Service() {
-    private val client = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(20, TimeUnit.SECONDS)
+        .writeTimeout(20, TimeUnit.SECONDS)
+        .build()
     private var worker = Executors.newSingleThreadExecutor()
-    private val reconnectWorker = Executors.newSingleThreadScheduledExecutor()
-    @Volatile private var socket: WebSocket? = null
+    private val pollScheduler = Executors.newSingleThreadScheduledExecutor()
+    @Volatile private var running = false
     private var connectionGeneration = 0L
     @Volatile private var connectionConfig: TeacherConnectionConfig? = null
-    private var reconnectFuture: ScheduledFuture<*>? = null
-    @Volatile private var sessionId: String? = null
-    private var reconnectAttempts = 0
+    private var pollFuture: ScheduledFuture<*>? = null
+    @Volatile private var toolsReported = false
+    @Volatile private var activeUntilMs = 0L
+    private var failureAttempts = 0
     @Volatile private var stopped = false
     private var cameraCaptureDepth = 0
     private var speechDepth = 0
@@ -194,12 +203,12 @@ class TeacherConnectionService : Service() {
             }
         }
         stopped = false
-        if (intent?.action == ACTION_RECONNECT || (socket != null && connectionConfig != TeacherDeviceStore.config(this))) {
+        if (intent?.action == ACTION_RECONNECT || (running && connectionConfig != TeacherDeviceStore.config(this))) {
             resetConnection()
-            reconnectAttempts = 0
+            failureAttempts = 0
         }
         refreshForeground()
-        if (socket == null) connect()
+        if (!running) connect()
         return START_STICKY
     }
 
@@ -221,7 +230,7 @@ class TeacherConnectionService : Service() {
         stopped = true
         resetConnection(recreateWorker = false)
         TeacherConnectionState.disconnected("李老师连接已停止")
-        reconnectWorker.shutdownNow()
+        pollScheduler.shutdownNow()
         stopForeground(STOP_FOREGROUND_DETACH)
         super.onDestroy()
     }
@@ -244,135 +253,165 @@ class TeacherConnectionService : Service() {
         stopForeground(STOP_FOREGROUND_DETACH)
         stopSelf()
     }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
-    /** Invalidate callbacks before cancelling the socket; old commands cannot move to the new binding. */
+    /** Invalidate callbacks before stopping polling; old commands cannot move to the new binding. */
     @Synchronized private fun resetConnection(recreateWorker: Boolean = true) {
         connectionGeneration++
-        reconnectFuture?.cancel(false)
-        reconnectFuture = null
-        val previous = socket
-        socket = null
-        sessionId = null
+        running = false
+        pollFuture?.cancel(false)
+        pollFuture = null
+        toolsReported = false
+        activeUntilMs = 0L
         connectionConfig = null
         worker.shutdownNow()
         if (recreateWorker) worker = Executors.newSingleThreadExecutor()
-        previous?.cancel()
     }
 
-    @Synchronized private fun isCurrent(webSocket: WebSocket, generation: Long): Boolean =
-        !stopped && connectionGeneration == generation && socket === webSocket
+    @Synchronized private fun isCurrent(generation: Long): Boolean =
+        !stopped && running && connectionGeneration == generation
 
     @Synchronized private fun connect() {
-        if (stopped || socket != null) return
+        if (stopped || running) return
         val config = TeacherDeviceStore.config(this) ?: run {
             TeacherConnectionState.disconnected(TeacherDeviceStore.pairingHint(this))
             stopForeground(STOP_FOREGROUND_DETACH)
             stopSelf()
             return
         }
-        reconnectFuture?.cancel(false)
-        reconnectFuture = null
+        pollFuture?.cancel(false)
+        pollFuture = null
         TeacherConnectionState.connecting()
-        val request = Request.Builder()
-            .url(config.websocketUrl)
-            .header("Device-Id", config.deviceId)
-            .header("Authorization", "Bearer ${config.token}")
-            .build()
         connectionConfig = config
+        running = true
+        toolsReported = false
         val generation = ++connectionGeneration
-        socket = client.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response): Unit = synchronized(this@TeacherConnectionService) {
-                if (!isCurrent(webSocket, generation)) { webSocket.cancel(); return@synchronized }
-                socket = webSocket
-                sessionId = null
-                reconnectAttempts = 0
-                reconnectFuture?.cancel(false)
-                reconnectFuture = null
-                webSocket.send(JSONObject()
-                    .put("type", "hello").put("service", TeacherPairing.SERVICE)
-                    .put("protocol", TeacherPairing.PROTOCOL).put("device_id", config.deviceId)
-                    .toString())
-            }
-
-            override fun onMessage(webSocket: WebSocket, text: String) = synchronized(this@TeacherConnectionService) {
-                if (isCurrent(webSocket, generation)) handleMessage(webSocket, config, text, generation)
-            }
-
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = synchronized(this@TeacherConnectionService) {
-                if (!isCurrent(webSocket, generation)) return@synchronized
-                resetConnection()
-                TeacherConnectionState.disconnected(t.message ?: "连接失败")
-                reconnect()
-            }
-
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = synchronized(this@TeacherConnectionService) {
-                if (!isCurrent(webSocket, generation)) return@synchronized
-                resetConnection()
-                TeacherConnectionState.disconnected(reason.ifBlank { "连接已关闭" })
-                reconnect()
-            }
-        })
+        schedulePoll(config, generation, 0L)
     }
 
-    private fun handleMessage(webSocket: WebSocket, config: TeacherConnectionConfig, text: String, generation: Long) {
-        val message = runCatching { JSONObject(text) }.getOrNull() ?: return
-        if (message.optString("type") == "hello") {
-            val session = message.optString("session_id").takeIf { it.isNotBlank() }
-            if (!TeacherPairing.isGateway(message) || session == null) {
-                webSocket.close(1002, "李老师连接协议不兼容")
-                return
+    @Synchronized private fun schedulePoll(config: TeacherConnectionConfig, generation: Long, delayMs: Long) {
+        if (!isCurrent(generation)) return
+        pollFuture?.cancel(false)
+        pollFuture = pollScheduler.schedule({ pollOnce(config, generation) }, delayMs, TimeUnit.MILLISECONDS)
+    }
+
+    private fun pollOnce(config: TeacherConnectionConfig, generation: Long) {
+        if (!isCurrent(generation)) return
+        try {
+            val payload = JSONObject()
+            if (!toolsReported) {
+                payload.put("tools", McpTools.definitions())
             }
-            sessionId = session
-            TeacherConnectionState.connected()
-            return
-        }
-        if (message.optString("type") != "mcp" || message.optString("session_id") != sessionId) return
-        val payload = message.optJSONObject("payload") ?: return
-        val method = payload.optString("method")
-        val id = payload.opt("id") ?: return
-        worker.execute {
-            if (!isCurrent(webSocket, generation) || Thread.currentThread().isInterrupted) return@execute
-            val response = try {
-                val result = when (method) {
-                    "initialize" -> JSONObject()
-                        .put("protocolVersion", payload.optJSONObject("params")?.optString("protocolVersion", "2024-11-05"))
-                        .put("capabilities", JSONObject().put("tools", JSONObject().put("listChanged", false)))
-                        .put("serverInfo", JSONObject().put("name", "homework-buddy-android").put("version", "0.1.0"))
-                    "tools/list" -> JSONObject().put("tools", McpTools.definitions())
-                    "tools/call" -> McpTools.call(this, payload.optJSONObject("params") ?: JSONObject())
-                    else -> throw IllegalArgumentException("不支持的 MCP 方法：$method")
+            val request = Request.Builder()
+                .url(config.websocketUrl)
+                .header("Device-Id", config.deviceId)
+                .header("Authorization", "Bearer ${config.token}")
+                .header("Accept", "application/json")
+                .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!isCurrent(generation)) return
+                if (response.code == 401) {
+                    toolsReported = false
+                    TeacherConnectionState.disconnected("设备凭证已失效，请重新配对")
+                    schedulePoll(config, generation, DEFAULT_POLL_INTERVAL_MS)
+                    return
                 }
-                JSONObject().put("jsonrpc", "2.0").put("id", id).put("result", result)
+                if (!response.isSuccessful) {
+                    val reason = runCatching { JSONObject(text).optString("error") }.getOrDefault("")
+                        .ifBlank { "HTTP ${response.code}" }
+                    handlePollFailure(config, generation, reason)
+                    return
+                }
+                val body = JSONObject(text)
+                if (!TeacherPairing.isGateway(body)) {
+                    handlePollFailure(config, generation, "李老师连接协议不兼容")
+                    return
+                }
+                failureAttempts = 0
+                val toolsRequired = body.optBoolean("tools_required", false)
+                toolsReported = !toolsRequired
+                TeacherConnectionState.connected()
+
+                val pollIntervalMs = body.optLong("poll_interval_ms", DEFAULT_POLL_INTERVAL_MS).coerceAtLeast(1_000L)
+                val activeIntervalMs = body.optLong("active_poll_interval_ms", DEFAULT_ACTIVE_POLL_INTERVAL_MS).coerceAtLeast(1_000L)
+                val operations = body.optJSONArray("operations")
+                val hasOperations = operations != null && operations.length() > 0
+                if (hasOperations) {
+                    activeUntilMs = System.currentTimeMillis() + ACTIVE_WINDOW_MS
+                    for (i in 0 until operations!!.length()) {
+                        val op = operations.optJSONObject(i) ?: continue
+                        dispatchOperation(config, op, generation)
+                    }
+                }
+
+                val nextDelay = when {
+                    toolsRequired -> 500L
+                    System.currentTimeMillis() < activeUntilMs -> activeIntervalMs
+                    else -> pollIntervalMs
+                }
+                schedulePoll(config, generation, nextDelay)
+            }
+        } catch (error: Throwable) {
+            if (!isCurrent(generation)) return
+            handlePollFailure(config, generation, error.message ?: "连接失败")
+        }
+    }
+
+    @Synchronized private fun handlePollFailure(config: TeacherConnectionConfig, generation: Long, message: String) {
+        if (!isCurrent(generation)) return
+        val delay = (1_000L shl failureAttempts.coerceAtMost(6)).coerceAtMost(DEFAULT_POLL_INTERVAL_MS)
+        failureAttempts++
+        TeacherConnectionState.disconnected(message)
+        schedulePoll(config, generation, delay)
+    }
+
+    private fun dispatchOperation(config: TeacherConnectionConfig, operation: JSONObject, generation: Long) {
+        val operationId = operation.optString("operation_id").takeIf { it.isNotBlank() } ?: return
+        val name = operation.optString("name").takeIf { it.isNotBlank() } ?: return
+        val arguments = operation.optJSONObject("arguments") ?: JSONObject()
+        val currentWorker = synchronized(this) { if (isCurrent(generation)) worker else null } ?: return
+        currentWorker.execute {
+            if (!isCurrent(generation) || Thread.currentThread().isInterrupted) return@execute
+            val payload = try {
+                val params = JSONObject().put("name", name).put("arguments", arguments)
+                val result = McpTools.call(this, params)
+                JSONObject().put("result", result)
             } catch (error: Throwable) {
                 val code = (error as? McpException)?.rpcCode ?: when {
                     error is kotlinx.coroutines.TimeoutCancellationException -> -32004
                     error.message?.contains("相机", ignoreCase = true) == true -> -32004
                     else -> -32000
                 }
-                JSONObject().put("jsonrpc", "2.0").put("id", id)
-                    .put("error", JSONObject().put("code", code).put("message", error.message ?: "执行失败"))
+                JSONObject().put("error", JSONObject().put("code", code).put("message", error.message ?: "执行失败"))
             }
-            sendMcp(webSocket, response, generation)
+            submitOperationResult(config, operationId, payload, generation)
         }
     }
 
-    @Synchronized private fun sendMcp(webSocket: WebSocket, payload: JSONObject, generation: Long) {
-        if (!isCurrent(webSocket, generation)) return
-        val envelope = JSONObject().put("type", "mcp").put("payload", payload)
-        sessionId?.let { envelope.put("session_id", it) }
-        webSocket.send(envelope.toString())
-    }
-
-    @Synchronized private fun reconnect() {
-        if (stopped) return
-        val delay = (1_000L shl reconnectAttempts.coerceAtMost(5)).coerceAtMost(30_000L)
-        reconnectAttempts++
-        reconnectFuture?.cancel(false)
-        reconnectFuture = reconnectWorker.schedule({ if (!stopped) connect() }, delay, TimeUnit.MILLISECONDS)
+    private fun submitOperationResult(config: TeacherConnectionConfig, operationId: String, payload: JSONObject, generation: Long) {
+        if (!isCurrent(generation)) return
+        runCatching {
+            val url = TeacherPairing.endpointUrl(config.websocketUrl, "/tablet/v1/results/$operationId")
+            val request = Request.Builder()
+                .url(url)
+                .header("Device-Id", config.deviceId)
+                .header("Authorization", "Bearer ${config.token}")
+                .header("Accept", "application/json")
+                .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+                .build()
+            client.newCall(request).execute().close()
+        }.onFailure { Log.w("TeacherConnection", "submitOperationResult($operationId) failed", it) }
     }
 
     companion object {
+        private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+        private const val DEFAULT_POLL_INTERVAL_MS = 60_000L
+        private const val DEFAULT_ACTIVE_POLL_INTERVAL_MS = 3_000L
+        private const val ACTIVE_WINDOW_MS = 120_000L
         private const val ACTION_RECONNECT = "com.homeworkbuddy.teacher.RECONNECT"
         private const val ACTION_STOP = "com.homeworkbuddy.teacher.STOP"
         private const val ACTION_SPEECH_BEGIN = "com.homeworkbuddy.teacher.SPEECH_BEGIN"

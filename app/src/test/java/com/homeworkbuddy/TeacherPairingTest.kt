@@ -23,19 +23,26 @@ class TeacherPairingTest {
         val current = TeacherPairing.response(response())
         assertEquals("paired-tablet", current.deviceId)
         assertEquals("书桌平板", current.deviceName)
-        assertEquals("wss://mr-li-tablet-relay.vercel.app/tablet/v1/ws", current.websocketUrl)
+        assertEquals("https://homework.cyeam.com/tablet/v1/poll", current.websocketUrl)
         assertEquals("new-token", current.token)
+
+        val migrated = TeacherPairing.response(
+            response().put("connection", JSONObject().put("url", "wss://mr-li-tablet-relay.vercel.app/tablet/v1/ws").put("token", "new-token"))
+        )
+        assertEquals("https://mr-li-tablet-relay.vercel.app/tablet/v1/poll", migrated.websocketUrl)
+
         val legacy = JSONObject().put("device", JSONObject().put("id", "old-device"))
             .put("websocket", JSONObject().put("url", "wss://xiaoli-server.example/xiaozhi/v1/").put("token", "old-token"))
         assertThrows(IllegalArgumentException::class.java) { TeacherPairing.response(legacy) }
         assertThrows(IllegalArgumentException::class.java) { TeacherPairing.response(response().put("service", "xiaoli")) }
     }
 
-    @Test fun onlyNewGatewayHelloCanLightUpTheCloud() {
-        assertFalse(TeacherPairing.isGateway(JSONObject().put("type", "hello").put("version", 1).put("session_id", "old-session")))
-        assertFalse(TeacherPairing.isGateway(JSONObject().put("type", "hello").put("service", "mr-li").put("protocol", 1).put("session_id", "old-mr-li")))
-        assertTrue(TeacherPairing.isGateway(JSONObject().put("type", "hello").put("service", "homework-gateway").put("protocol", 1).put("session_id", "new-session")))
+    @Test fun onlyNewGatewayResponsesCanLightUpTheCloud() {
+        assertFalse(TeacherPairing.isGateway(JSONObject().put("version", 1).put("session_id", "old-session")))
+        assertFalse(TeacherPairing.isGateway(JSONObject().put("service", "mr-li").put("protocol", 1).put("session_id", "old-mr-li")))
+        assertTrue(TeacherPairing.isGateway(JSONObject().put("service", "homework-gateway").put("protocol", 1).put("session_id", "poll:tablet")))
         assertFalse(TeacherPairing.isConnectionUrl("wss://xiaoli-server.example/xiaozhi/v1/"))
+        assertFalse(TeacherPairing.isConnectionUrl("https://xiaoli-server.example/xiaozhi/poll"))
     }
 
     @Test fun rejectsMissingCredentialsAndInvalidAddresses() {
@@ -43,21 +50,27 @@ class TeacherPairingTest {
             assertThrows(IllegalArgumentException::class.java) { TeacherPairing.request(qr(url).toString()) }
         }
         assertThrows(IllegalArgumentException::class.java) { TeacherPairing.request(qr("https://teacher.example/tablet/v1/pair").put("code", " ").toString()) }
-        assertThrows(IllegalArgumentException::class.java) { TeacherPairing.response(response().put("connection", JSONObject().put("url", "wss://teacher.example/tablet/v1/ws").put("token", " "))) }
+        assertThrows(IllegalArgumentException::class.java) { TeacherPairing.response(response().put("connection", JSONObject().put("poll_url", "https://teacher.example/tablet/v1/poll").put("token", " "))) }
     }
 
-    @Test fun migrationRejectsRetiredBindingsAndPreservesStandaloneCredentials() {
+    @Test fun migrationRejectsRetiredBindingsAndMigratesStandaloneCredentialsToPolling() {
         assertFalse(TeacherPairing.canReuseStoredConnection("ws://192.168.1.12:8787/tablet/v1/ws", null))
         assertFalse(TeacherPairing.canReuseStoredConnection("wss://old.example/tablet/v1/ws", "mr-li"))
         assertFalse(TeacherPairing.canReuseStoredConnection("wss://old.example/tablet/v1/ws", null))
         assertTrue(TeacherPairing.canReuseStoredConnection(TeacherPairing.DEFAULT_CONNECTION_URL, null))
+        assertTrue(TeacherPairing.canReuseStoredConnection("wss://homework.cyeam.com/tablet/v1/ws", null))
         assertTrue(TeacherPairing.canReuseStoredConnection("wss://mr-li-tablet-relay.vercel.app/tablet/v1/ws", null))
         assertTrue(TeacherPairing.canReuseStoredConnection("wss://gateway.example/tablet/v1/ws", TeacherPairing.SERVICE))
+        assertTrue(TeacherPairing.canReuseStoredConnection("https://gateway.example/tablet/v1/poll", TeacherPairing.SERVICE))
         assertFalse(TeacherPairing.canReuseStoredConnection(TeacherPairing.DEFAULT_CONNECTION_URL, "mr-li"))
+        assertEquals("https://homework.cyeam.com/tablet/v1/poll", TeacherPairing.normalizeConnectionUrl("wss://homework.cyeam.com/tablet/v1/ws"))
+        assertEquals("https://homework.cyeam.com/tablet/v1/results/abc", TeacherPairing.endpointUrl("https://homework.cyeam.com/tablet/v1/poll", "/tablet/v1/results/abc"))
+        assertEquals("https://homework.cyeam.com/tablet/v1/snapshot", TeacherPairing.endpointUrl("wss://homework.cyeam.com/tablet/v1/ws", "/tablet/v1/snapshot"))
     }
 
     @Test fun pairingRequiresEncryptedStandaloneEndpoints() {
         assertThrows(IllegalArgumentException::class.java) { TeacherPairing.request(qr("http://192.168.1.12:8787/tablet/v1/pair").toString()) }
+        assertThrows(IllegalArgumentException::class.java) { TeacherPairing.response(response().put("connection", JSONObject().put("poll_url", "http://192.168.1.12:8787/tablet/v1/poll").put("token", "old-token"))) }
         assertThrows(IllegalArgumentException::class.java) { TeacherPairing.response(response().put("connection", JSONObject().put("url", "ws://192.168.1.12:8787/tablet/v1/ws").put("token", "old-token"))) }
     }
 
@@ -70,5 +83,5 @@ class TeacherPairingTest {
     private fun qr(url: String) = JSONObject().put("service", "homework-gateway").put("protocol", 1).put("pair_url", url).put("code", "one-time-code")
     private fun response() = JSONObject().put("service", "homework-gateway").put("protocol", 1)
         .put("device", JSONObject().put("id", "paired-tablet").put("name", "书桌平板"))
-        .put("connection", JSONObject().put("url", "wss://mr-li-tablet-relay.vercel.app/tablet/v1/ws").put("token", "new-token"))
+        .put("connection", JSONObject().put("poll_url", "https://homework.cyeam.com/tablet/v1/poll").put("result_url", "https://homework.cyeam.com/tablet/v1/results").put("poll_interval_ms", 60000).put("transport", "poll").put("token", "new-token"))
 }
