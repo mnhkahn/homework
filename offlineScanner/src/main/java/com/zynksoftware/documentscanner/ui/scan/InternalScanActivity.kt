@@ -137,25 +137,27 @@ abstract class InternalScanActivity : AppCompatActivity() {
                 saveBitmap(it, transformedImageFile!!, imageType, imageQuality)
             }
 
-            originalImageFile = Compressor.compress(this@InternalScanActivity, originalImageFile) {
-                quality(imageQuality)
-                if (imageSize != NOT_INITIALIZED) size(imageSize)
-                format(imageType)
-            }
-
-            croppedImageFile = croppedImageFile?.let {
-                Compressor.compress(this@InternalScanActivity, it) {
+            if (imageSize != NOT_INITIALIZED) {
+                originalImageFile = Compressor.compress(this@InternalScanActivity, originalImageFile) {
                     quality(imageQuality)
-                    if (imageSize != NOT_INITIALIZED) size(imageSize)
+                    size(imageSize)
                     format(imageType)
                 }
-            }
 
-            transformedImageFile = transformedImageFile?.let {
-                Compressor.compress(this@InternalScanActivity, it) {
-                    quality(imageQuality)
-                    if (imageSize != NOT_INITIALIZED) size(imageSize)
-                    format(imageType)
+                croppedImageFile = croppedImageFile?.let {
+                    Compressor.compress(this@InternalScanActivity, it) {
+                        quality(imageQuality)
+                        size(imageSize)
+                        format(imageType)
+                    }
+                }
+
+                transformedImageFile = transformedImageFile?.let {
+                    Compressor.compress(this@InternalScanActivity, it) {
+                        quality(imageQuality)
+                        size(imageSize)
+                        format(imageType)
+                    }
                 }
             }
 

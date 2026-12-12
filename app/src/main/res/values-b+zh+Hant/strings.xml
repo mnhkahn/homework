@@ -219,6 +219,7 @@
     <string name="photo_preview_counter">第 %1$d / %2$d 張</string>
     <string name="photo_preview_delete">刪除這張</string>
     <string name="photo_preview_hint">先檢查文字是否清楚、內容是否完整。雙指可放大，放大後可拖曳查看。</string>
+    <string name="photo_preview_blurry_warning">這張照片可能有點模糊，建議點擊「重拍」讓字跡更清晰。</string>
     <string name="photo_preview_image_desc">第 %1$d 張作業照片，可雙指放大查看</string>
     <string name="photo_preview_load_failed">照片預覽失敗，請重新載入或重拍。</string>
     <string name="photo_preview_next">下一張</string>

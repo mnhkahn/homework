@@ -219,6 +219,7 @@
     <string name="photo_preview_counter">%1$d / %2$d장</string>
     <string name="photo_preview_delete">삭제</string>
     <string name="photo_preview_hint">글씨가 선명하고 내용이 빠짐없는지 확인하세요. 두 손가락으로 확대하고 드래그해 볼 수 있어요.</string>
+    <string name="photo_preview_blurry_warning">사진이 다소 흐리게 보입니다. 글씨가 잘 안 보이면 다시 찍어 주세요.</string>
     <string name="photo_preview_image_desc">숙제 사진 %1$d번 (두 손가락으로 확대)</string>
     <string name="photo_preview_load_failed">사진 미리보기에 실패했습니다. 다시 불러오거나 재촬영해 주세요.</string>
     <string name="photo_preview_next">다음</string>

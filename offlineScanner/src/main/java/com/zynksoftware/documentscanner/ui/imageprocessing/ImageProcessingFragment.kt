@@ -125,6 +125,7 @@ internal class ImageProcessingFragment : BaseFragment() {
                         imagePreview.setImageBitmap(getScanActivity().transformedImage)
                     }
                 } else {
+                    getScanActivity().transformedImage = null
                     getScanActivity().runOnUiThread {
                         hideProgressBar()
                         imagePreview.setImageBitmap(getScanActivity().croppedImage)

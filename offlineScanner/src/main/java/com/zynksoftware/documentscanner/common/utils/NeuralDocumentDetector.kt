@@ -14,6 +14,7 @@ internal object NeuralDocumentDetector {
     private val environment by lazy { OrtEnvironment.getEnvironment() }
     private var session: OrtSession? = null
     private val preferredTurns = java.util.concurrent.atomic.AtomicInteger(0)
+    private val consecutiveMisses = java.util.concurrent.atomic.AtomicInteger(0)
 
     // Called exclusively on ScanSurfaceView's shared analysis executor.
     fun detect(context: Context, image: ImageProxy): Quadrilateral? {
@@ -75,7 +76,18 @@ internal object NeuralDocumentDetector {
                         tryAllRotations: Boolean = false): Quadrilateral? {
         val model = model(context)
         val preferred = preferredTurns.get()
-        val attempts = if (tryAllRotations) listOf(preferred, 0, 1, 2, 3).distinct() else listOf(preferred)
+        val misses = consecutiveMisses.get()
+        val attempts = if (tryAllRotations) {
+            listOf(preferred, 0, 1, 2, 3).distinct()
+        } else if (misses >= 3) {
+            // Keep trying the last working orientation first, plus one alternate
+            // rotation only after several consecutive misses so a single shaky
+            // frame never sends preview detection blind for 4 frames.
+            val probe = (preferred + 1 + ((misses - 3) % 3)) % 4
+            listOf(preferred, probe)
+        } else {
+            listOf(preferred)
+        }
         for (turns in attempts) {
             val rotated = DocumentTensorRotation.clockwise(data, turns)
             OnnxTensor.createTensor(environment, FloatBuffer.wrap(rotated), longArrayOf(1, 3, 256, 256)).use { input ->
@@ -89,13 +101,13 @@ internal object NeuralDocumentDetector {
                     }
                     if (points != null) {
                         preferredTurns.set(turns)
+                        consecutiveMisses.set(0)
                         return Quadrilateral(MatOfPoint2f(*points), points)
                     }
                 }
             }
         }
-        // Preview tries one direction per frame and remembers the successful one.
-        if (!tryAllRotations) preferredTurns.compareAndSet(preferred, (preferred + 1) % 4)
+        if (!tryAllRotations) consecutiveMisses.incrementAndGet()
         return null
     }
 }

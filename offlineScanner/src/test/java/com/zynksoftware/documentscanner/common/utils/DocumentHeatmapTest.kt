@@ -25,6 +25,14 @@ class DocumentHeatmapTest {
         assertNull(DocumentHeatmap.decode(heat, 800, 600, 0))
     }
 
+    @Test fun localizedLowerConfidenceCornerStillLocksOn() {
+        val heat = page()
+        heat[3].forEach { row -> row.fill(0f) }
+        for (dy in 0..1) for (dx in 0..1) heat[3][12 + dy][3 + dx] = 0.22f
+        val corners = requireNotNull(DocumentHeatmap.decode(heat, 800, 600, 0))
+        assertEquals(200.0, corners[3].x, 0.01)
+    }
+
     @Test fun rejectsDegenerateCornersAndNonFinitePredictions() {
         val heat = page()
         heat[1] = heat[0]

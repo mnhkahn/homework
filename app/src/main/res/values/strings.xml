@@ -219,6 +219,7 @@
     <string name="photo_preview_counter">Photo %1$d / %2$d</string>
     <string name="photo_preview_delete">Delete</string>
     <string name="photo_preview_hint">Check that handwriting is clear and complete. Pinch to zoom and drag to inspect.</string>
+    <string name="photo_preview_blurry_warning">This photo looks slightly blurry. Tap Retake if handwriting is hard to read.</string>
     <string name="photo_preview_image_desc">Homework photo %1$d, pinch to zoom</string>
     <string name="photo_preview_load_failed">Photo preview failed. Reload or retake.</string>
     <string name="photo_preview_next">Next</string>

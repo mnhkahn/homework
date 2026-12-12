@@ -22,6 +22,7 @@ package com.zynksoftware.documentscanner.ui.components
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.os.Handler
@@ -30,9 +31,7 @@ import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import androidx.core.content.ContextCompat
 import com.zynksoftware.documentscanner.R
-import org.opencv.core.Point
 
 internal class ScanCanvasView : FrameLayout {
 
@@ -46,7 +45,11 @@ internal class ScanCanvasView : FrameLayout {
 
     private var paint = Paint()
     private var border = Paint()
+    private var cornerPaint = Paint()
+    private val cornerRadiusPx = 5f * resources.displayMetrics.density
+    private val path = Path()
     private val handlerClear = Handler(Looper.getMainLooper())
+    private var hasShape = false
 
     private var pointer1: View = View(context)
     private var pointer2: View = View(context)
@@ -54,12 +57,20 @@ internal class ScanCanvasView : FrameLayout {
     private var pointer4: View = View(context)
 
     init {
-        paint.color = ContextCompat.getColor(context, R.color.zdc_white_transparent)
-        border.color = ContextCompat.getColor(context, android.R.color.white)
-        border.strokeWidth = context.resources.getDimension(R.dimen.zdc_polygon_line_stroke_width)
-        border.style = Paint.Style.STROKE
-        border.isAntiAlias = true
+        paint.color = Color.argb(38, 41, 182, 246)
+        paint.style = Paint.Style.FILL
         paint.isAntiAlias = true
+
+        border.color = Color.rgb(41, 182, 246)
+        border.strokeWidth = context.resources.getDimension(R.dimen.zdc_polygon_line_stroke_width) * 1.5f
+        border.style = Paint.Style.STROKE
+        border.strokeJoin = Paint.Join.ROUND
+        border.strokeCap = Paint.Cap.ROUND
+        border.isAntiAlias = true
+
+        cornerPaint.color = Color.rgb(41, 182, 246)
+        cornerPaint.style = Paint.Style.FILL
+        cornerPaint.isAntiAlias = true
 
         pointer1.layoutParams = LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         pointer2.layoutParams = LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -87,28 +98,29 @@ internal class ScanCanvasView : FrameLayout {
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
+        if (!hasShape) return
 
-        previewWidth?.let { previewWidth ->
-            previewHeight?.let { previewHeight ->
-                canvas.scale(width / previewWidth, height / previewHeight)
+        val saveCount = canvas.save()
+        previewWidth?.let { pw ->
+            previewHeight?.let { ph ->
+                if (pw > 0f && ph > 0f) canvas.scale(width / pw, height / ph)
             }
         }
 
-        canvas.drawLine(pointer1.x, pointer1.y, pointer4.x, pointer4.y, border)
-        canvas.drawLine(pointer1.x, pointer1.y, pointer2.x, pointer2.y, border)
-        canvas.drawLine(pointer3.x, pointer3.y, pointer4.x, pointer4.y, border)
-        canvas.drawLine(pointer2.x, pointer2.y, pointer3.x, pointer3.y, border)
-
-        val path = Path()
+        path.reset()
         path.moveTo(pointer1.x, pointer1.y)
         path.lineTo(pointer2.x, pointer2.y)
         path.lineTo(pointer3.x, pointer3.y)
         path.lineTo(pointer4.x, pointer4.y)
         path.close()
 
-        path.let {
-            canvas.drawPath(it, paint)
-        }
+        canvas.drawPath(path, paint)
+        canvas.drawPath(path, border)
+        canvas.drawCircle(pointer1.x, pointer1.y, cornerRadiusPx, cornerPaint)
+        canvas.drawCircle(pointer2.x, pointer2.y, cornerRadiusPx, cornerPaint)
+        canvas.drawCircle(pointer3.x, pointer3.y, cornerRadiusPx, cornerPaint)
+        canvas.drawCircle(pointer4.x, pointer4.y, cornerRadiusPx, cornerPaint)
+        canvas.restoreToCount(saveCount)
     }
 
     private var previewWidth: Float? = null
@@ -134,6 +146,7 @@ internal class ScanCanvasView : FrameLayout {
         pointer3.y = pointer3y
         pointer4.x = pointer4x
         pointer4.y = pointer4y
+        hasShape = true
 
         handlerClear.removeCallbacks(runnable)
         invalidate()
@@ -145,14 +158,17 @@ internal class ScanCanvasView : FrameLayout {
     )
 
     fun clearShape() {
+        handlerClear.removeCallbacks(runnable)
         handlerClear.postDelayed(runnable, CLEAR_SHAPE_DELAY_IN_MILLIS)
     }
 
     private val runnable = Runnable {
+        hasShape = false
         pointer1.clearAnimation()
         pointer2.clearAnimation()
         pointer3.clearAnimation()
         pointer4.clearAnimation()
         clearPointersPosition()
+        invalidate()
     }
 }

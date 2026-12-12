@@ -38,7 +38,7 @@ object DocumentScanner {
 
 
     data class Configuration(
-        var imageQuality: Int = 100,
+        var imageQuality: Int = 92,
         var imageSize: Long = -1,
         var imageType: Bitmap.CompressFormat = Bitmap.CompressFormat.JPEG
     ){

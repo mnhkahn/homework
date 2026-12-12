@@ -25,6 +25,7 @@ import android.os.CountDownTimer
 import android.util.AttributeSet
 import android.util.Log
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.widget.FrameLayout
 import androidx.camera.core.*
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -36,8 +37,8 @@ import androidx.camera.view.transform.ImageProxyTransformFactory
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import com.zynksoftware.documentscanner.R
-import com.zynksoftware.documentscanner.common.utils.ImageDetectionProperties
 import com.zynksoftware.documentscanner.common.utils.NeuralDocumentDetector
+import com.zynksoftware.documentscanner.common.utils.ViewfinderQuadTracker
 import com.zynksoftware.documentscanner.model.DocumentScannerErrorModel
 import com.zynksoftware.documentscanner.model.DocumentScannerErrorModel.ErrorMessage
 import kotlinx.android.synthetic.main.scan_surface_view.view.*
@@ -45,6 +46,8 @@ import org.opencv.core.MatOfPoint2f
 import org.opencv.core.Point
 import org.opencv.core.Size
 import java.io.File
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -56,6 +59,9 @@ internal class ScanSurfaceView : FrameLayout {
 
         private const val TIME_POST_PICTURE = 1500L
         private const val DEFAULT_TIME_POST_PICTURE = 1500L
+        private const val PRE_CAPTURE_FOCUS_TIMEOUT_MS = 700L
+        private const val ANALYSIS_THROTTLE_MS = 90L
+        private const val MISSED_FRAME_GRACE_MS = 450L
         private const val IMAGE_ANALYSIS_SCALE_WIDTH = 800
         private val analysisExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
     }
@@ -74,6 +80,7 @@ internal class ScanSurfaceView : FrameLayout {
     @Volatile private var isCapturing = false
     private var lastValidFrameAt = 0L
     private var lastAnalyzedAt = 0L
+    private val quadTracker = ViewfinderQuadTracker()
 
     private var imageAnalysis: ImageAnalysis? = null
     private var camera: Camera? = null
@@ -87,6 +94,27 @@ internal class ScanSurfaceView : FrameLayout {
 
     init {
         LayoutInflater.from(context).inflate(R.layout.scan_surface_view, this, true)
+        setupTapToFocus()
+    }
+
+    private fun setupTapToFocus() {
+        viewFinder.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_UP) {
+                focusAt(event.x, event.y)
+            }
+            true
+        }
+    }
+
+    private fun focusAt(x: Float, y: Float) {
+        val control = camera?.cameraControl ?: return
+        if (viewFinder.width <= 0 || viewFinder.height <= 0) return
+        val point = viewFinder.meteringPointFactory.createPoint(x, y)
+        val action = FocusMeteringAction.Builder(
+            point,
+            FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE,
+        ).setAutoCancelDuration(3, TimeUnit.SECONDS).build()
+        control.startFocusAndMetering(action)
     }
 
     fun start() {
@@ -130,6 +158,8 @@ internal class ScanSurfaceView : FrameLayout {
 
         imageCapture = null
         imageCapture = ImageCapture.Builder()
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setJpegQuality(95)
             .setTargetRotation(displayRotation)
             .setFlashMode(flashMode)
             .build()
@@ -142,6 +172,7 @@ internal class ScanSurfaceView : FrameLayout {
 
     private fun clearLastFrame() {
         lastValidFrameAt = 0L
+        quadTracker.reset()
     }
 
     private fun setUseCases() {
@@ -171,7 +202,7 @@ internal class ScanSurfaceView : FrameLayout {
             var pendingQuad: com.zynksoftware.documentscanner.ui.components.Quadrilateral? = null
             try {
                 val now = SystemClock.elapsedRealtime()
-                if (isCapturing || now - lastAnalyzedAt < 180L) return@setAnalyzer
+                if (isCapturing || now - lastAnalyzedAt < ANALYSIS_THROTTLE_MS) return@setAnalyzer
                 lastAnalyzedAt = now
                 val frameSize = Size(image.width.toDouble(), image.height.toDouble())
                 val quad = NeuralDocumentDetector.detect(context.applicationContext, image)
@@ -182,8 +213,8 @@ internal class ScanSurfaceView : FrameLayout {
                         if (!isCapturing && isAttachedToWindow) {
                             if (quad == null || !drawLargestRect(quad.contour, quad.points, frameSize, source)) {
                                 cancelAutoCapture()
-                                // Tolerate a brief missed frame without flashing the border.
-                                if (SystemClock.elapsedRealtime() - lastValidFrameAt > 350L) {
+                                // Tolerate brief missed frames without flashing the border.
+                                if (SystemClock.elapsedRealtime() - lastValidFrameAt > MISSED_FRAME_GRACE_MS) {
                                     clearLastFrame()
                                     clearAndInvalidateCanvas()
                                 }
@@ -215,38 +246,21 @@ internal class ScanSurfaceView : FrameLayout {
     }
 
     private fun drawLargestRect(approx: MatOfPoint2f, points: Array<Point>, stdSize: Size, source: androidx.camera.view.transform.OutputTransform): Boolean {
-        // Attention: axis are swapped
-        val previewWidth = stdSize.height.toFloat()
-        val previewHeight = stdSize.width.toFloat()
-
-        val resultWidth = max(previewWidth - points[0].y.toFloat(), previewWidth - points[1].y.toFloat()) -
-                min(previewWidth - points[2].y.toFloat(), previewWidth - points[3].y.toFloat())
-
-        val resultHeight = max(points[1].x.toFloat(), points[2].x.toFloat()) - min(points[0].x.toFloat(), points[3].x.toFloat())
-
-        val imgDetectionPropsObj = ImageDetectionProperties(previewWidth.toDouble(), previewHeight.toDouble(),
-            points[0], points[1], points[2], points[3], resultWidth.toInt(), resultHeight.toInt())
         // Convert camera-buffer coordinates to the actual PreviewView, including
         // rotation and center crop. A desktop-like landscape tablet cannot use
         // the original hard-coded portrait rotation.
         val target = viewFinder.outputTransform
         val area = kotlin.math.abs(org.opencv.imgproc.Imgproc.contourArea(approx))
         val imageArea = stdSize.width * stdSize.height
-        if (target == null || area < imageArea * 0.12 || area > imageArea * 0.97 || com.zynksoftware.documentscanner.common.utils.DocumentCornerOrder.order(points) == null) {
-            clearAndInvalidateCanvas()
-            cancelAutoCapture()
+        if (target == null || area < imageArea * 0.08 || area > imageArea * 0.98 || com.zynksoftware.documentscanner.common.utils.DocumentCornerOrder.order(points) == null) {
             return false
         }
         val coords = FloatArray(8) { i -> if (i % 2 == 0) points[i / 2].x.toFloat() else points[i / 2].y.toFloat() }
         CoordinateTransform(source, target).mapPoints(coords)
-        if (coords.indices.any { !coords[it].isFinite() || coords[it] < -10f || coords[it] > (if (it % 2 == 0) viewFinder.width else viewFinder.height) + 10f }) {
-            clearAndInvalidateCanvas()
-            cancelAutoCapture()
-            return false
-        }
-        scanCanvasView.showMappedShape(coords)
+        val tracked = quadTracker.update(coords, viewFinder.width.toFloat(), viewFinder.height.toFloat()) ?: return false
+        scanCanvasView.showMappedShape(tracked.coords)
         lastValidFrameAt = SystemClock.elapsedRealtime()
-        if (isAutoCaptureOn && !imgDetectionPropsObj.isNotValidImage(approx)) {
+        if (isAutoCaptureOn && tracked.isStable) {
             if (!isAutoCaptureScheduled) scheduleAutoCapture()
         } else {
             cancelAutoCapture()
@@ -292,31 +306,52 @@ internal class ScanSurfaceView : FrameLayout {
         // PreviewView follows the display even if the preview use case was bound earlier.
         imageCapture.targetRotation = displayRotation
         val outputOptions = ImageCapture.OutputFileOptions.Builder(originalImageFile).build()
+        val mainExecutor = ContextCompat.getMainExecutor(context)
+        val captured = AtomicBoolean(false)
 
-        imageCapture.takePicture(outputOptions, ContextCompat.getMainExecutor(context),
-            object : ImageCapture.OnImageSavedCallback {
-                override fun onError(exc: ImageCaptureException) {
-                    listener.scanSurfaceHideProgress()
-                    isCapturing = false
-                    Log.e(TAG, "${ErrorMessage.PHOTO_CAPTURE_FAILED.error}: ${exc.message}", exc)
-                    listener.onError(DocumentScannerErrorModel(ErrorMessage.PHOTO_CAPTURE_FAILED, exc))
-                }
-
-                override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                    try {
-                        unbindCamera()
-                        clearAndInvalidateCanvas()
-                        listener.scanSurfacePictureTaken()
-                    } catch (e: Exception) {
+        fun captureNow() {
+            if (!captured.compareAndSet(false, true)) return
+            imageCapture.takePicture(outputOptions, mainExecutor,
+                object : ImageCapture.OnImageSavedCallback {
+                    override fun onError(exc: ImageCaptureException) {
                         listener.scanSurfaceHideProgress()
                         isCapturing = false
-                        Log.e(TAG, "Unable to process captured image", e)
-                        Toast.makeText(context, R.string.zdc_photo_process_retry, Toast.LENGTH_LONG).show()
+                        Log.e(TAG, "${ErrorMessage.PHOTO_CAPTURE_FAILED.error}: ${exc.message}", exc)
+                        listener.onError(DocumentScannerErrorModel(ErrorMessage.PHOTO_CAPTURE_FAILED, exc))
                     }
-                    postDelayed({ isCapturing = false }, TIME_POST_PICTURE)
-                    Log.d(TAG, "ZDCtakePicture ends ${System.currentTimeMillis()}")
-                }
-            })
+
+                    override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                        try {
+                            unbindCamera()
+                            clearAndInvalidateCanvas()
+                            listener.scanSurfacePictureTaken()
+                        } catch (e: Exception) {
+                            listener.scanSurfaceHideProgress()
+                            isCapturing = false
+                            Log.e(TAG, "Unable to process captured image", e)
+                            Toast.makeText(context, R.string.zdc_photo_process_retry, Toast.LENGTH_LONG).show()
+                        }
+                        postDelayed({ isCapturing = false }, TIME_POST_PICTURE)
+                        Log.d(TAG, "ZDCtakePicture ends ${System.currentTimeMillis()}")
+                    }
+                })
+        }
+
+        // Lock focus and exposure on the center of the page before shutter, with a
+        // short timeout so fixed-focus cameras or low-contrast pages never stall.
+        val control = camera?.cameraControl
+        if (control != null && viewFinder.width > 0 && viewFinder.height > 0) {
+            val center = viewFinder.meteringPointFactory.createPoint(viewFinder.width / 2f, viewFinder.height / 2f)
+            val action = FocusMeteringAction.Builder(
+                center,
+                FocusMeteringAction.FLAG_AF or FocusMeteringAction.FLAG_AE,
+            ).disableAutoCancel().build()
+            val future = control.startFocusAndMetering(action)
+            postDelayed({ captureNow() }, PRE_CAPTURE_FOCUS_TIMEOUT_MS)
+            future.addListener({ captureNow() }, mainExecutor)
+        } else {
+            captureNow()
+        }
     }
 
     private fun checkIfFlashIsPresent() {
@@ -335,7 +370,6 @@ internal class ScanSurfaceView : FrameLayout {
     }
 
     fun switchFlashState() {
-        val displayRotation = viewFinder.display?.rotation ?: return
         isFlashEnabled = !isFlashEnabled
         flashMode = if (isFlashEnabled) {
             listener.showFlashModeOn()
@@ -344,7 +378,6 @@ internal class ScanSurfaceView : FrameLayout {
             listener.showFlashModeOff()
             ImageCapture.FLASH_MODE_OFF
         }
-        setImageCapture(displayRotation)
-        camera = cameraProvider!!.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, imageCapture)
+        imageCapture?.flashMode = flashMode
     }
 }

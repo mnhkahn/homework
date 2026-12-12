@@ -58,18 +58,14 @@ internal class OpenCvNativeBridge {
             Point(x4.toDouble(), y4.toDouble())
         )
         val source = bitmap.toMat()
-        val blurred = Mat()
         var cropped: Mat? = null
         try {
             val result = PerspectiveTransformation.transform(source, rectangle)
             cropped = result
-            // A small unsharp mask makes pencil and pen strokes clearer while
-            // keeping the original color information for later OCR/review.
-            Imgproc.GaussianBlur(result, blurred, Size(0.0, 0.0), 1.0)
-            Core.addWeighted(result, 1.35, blurred, -0.35, 0.0, result)
+            DocumentEnhancer.enhanceRgbaInPlace(result)
             return result.toBitmap()
         } finally {
-            source.release(); rectangle.release(); cropped?.release(); blurred.release()
+            source.release(); rectangle.release(); cropped?.release()
         }
     }
 

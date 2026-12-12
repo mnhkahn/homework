@@ -219,6 +219,7 @@
     <string name="photo_preview_counter">第 %1$d / %2$d 张</string>
     <string name="photo_preview_delete">删除这张</string>
     <string name="photo_preview_hint">先检查文字是否清楚、内容是否完整。双指可放大，放大后可拖动查看。</string>
+    <string name="photo_preview_blurry_warning">这张照片可能有点模糊，建议点击「重拍」让字迹更清晰。</string>
     <string name="photo_preview_image_desc">第 %1$d 张作业照片，可双指放大查看</string>
     <string name="photo_preview_load_failed">照片预览失败，请重新加载或重拍。</string>
     <string name="photo_preview_next">下一张</string>

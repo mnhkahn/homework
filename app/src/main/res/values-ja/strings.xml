@@ -219,6 +219,7 @@
     <string name="photo_preview_counter">%1$d / %2$d 枚目</string>
     <string name="photo_preview_delete">削除</string>
     <string name="photo_preview_hint">文字がはっきり写っているか確認してください。ピンチで拡大・ドラッグで移動できます。</string>
+    <string name="photo_preview_blurry_warning">写真がぼやけている可能性があります。文字が読みにくい場合は「撮り直す」を押してください。</string>
     <string name="photo_preview_image_desc">宿題写真 %1$d 枚目（ピンチで拡大）</string>
     <string name="photo_preview_load_failed">写真のプレビューに失敗しました。再読み込みか撮り直しをしてください。</string>
     <string name="photo_preview_next">次へ</string>

@@ -28,6 +28,7 @@ import org.opencv.imgproc.Imgproc
 import java.util.*
 
 internal object PerspectiveTransformation {
+    internal const val MAX_OUTPUT_EDGE = 3200.0
 
     fun transform(src: Mat, corners: MatOfPoint2f): Mat {
         val sortedCorners = sortCorners(corners)
@@ -35,8 +36,14 @@ internal object PerspectiveTransformation {
         val result = Mat.zeros(size, src.type())
         val imageOutline = getOutline(result)
         val transformation = Imgproc.getPerspectiveTransform(sortedCorners, imageOutline)
-        Imgproc.warpPerspective(src, result, transformation, size)
-        return result
+        try {
+            Imgproc.warpPerspective(src, result, transformation, size, Imgproc.INTER_CUBIC)
+            return result
+        } finally {
+            sortedCorners.release()
+            imageOutline.release()
+            transformation.release()
+        }
     }
 
     private fun getRectangleSize(rectangle: MatOfPoint2f): Size {
@@ -45,9 +52,22 @@ internal object PerspectiveTransformation {
         val right = getDistance(corners[1], corners[2])
         val bottom = getDistance(corners[2], corners[3])
         val left = getDistance(corners[3], corners[0])
-        val averageWidth = (top + bottom) / 2f
-        val averageHeight = (right + left) / 2f
-        return Size(Point(averageWidth, averageHeight))
+        val (width, height) = outputDimensions(top, right, bottom, left)
+        return Size(width, height)
+    }
+
+    internal fun outputDimensions(
+        top: Double,
+        right: Double,
+        bottom: Double,
+        left: Double,
+        maxEdge: Double = MAX_OUTPUT_EDGE,
+    ): Pair<Double, Double> {
+        val rawWidth = maxOf(top, bottom).coerceAtLeast(1.0)
+        val rawHeight = maxOf(right, left).coerceAtLeast(1.0)
+        val longest = maxOf(rawWidth, rawHeight)
+        val scale = if (longest > maxEdge) maxEdge / longest else 1.0
+        return (rawWidth * scale).coerceAtLeast(1.0) to (rawHeight * scale).coerceAtLeast(1.0)
     }
 
     private fun getOutline(image: Mat): MatOfPoint2f {

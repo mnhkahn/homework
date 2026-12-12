@@ -122,7 +122,19 @@ internal class ImageCropFragment : BaseFragment() {
 
     private fun getEdgePoints(tempBitmap: Bitmap): Map<Int, PointF> {
         Log.d(TAG, "ZDCgetEdgePoints Starts ${System.currentTimeMillis()}")
-        val pointFs: List<PointF> = nativeClass.getContourEdgePoints(tempBitmap)
+        val neuralPoints = runCatching {
+            com.zynksoftware.documentscanner.common.utils.NeuralDocumentDetector
+                .detect(requireContext().applicationContext, tempBitmap)
+                ?.let { quad ->
+                    try {
+                        quad.points.map { PointF(it.x.toFloat(), it.y.toFloat()) }
+                    } finally {
+                        quad.contour.release()
+                    }
+                }
+        }.getOrNull()
+        val pointFs: List<PointF> = neuralPoints?.takeIf { it.size == 4 }
+            ?: nativeClass.getContourEdgePoints(tempBitmap)
         return polygonView.getOrderedValidEdgePoints(tempBitmap, pointFs)
     }
 

@@ -205,10 +205,14 @@ internal class CameraScreenFragment: BaseFragment(), ScanSurfaceListener  {
                                 upright, p[0].x.toFloat(), p[0].y.toFloat(), p[1].x.toFloat(), p[1].y.toFloat(),
                                 p[2].x.toFloat(), p[2].y.toFloat(), p[3].x.toFloat(), p[3].y.toFloat())
                         } finally { quad.contour.release() }
-                    } else upright
+                    } else {
+                        com.zynksoftware.documentscanner.common.utils.DocumentEnhancer.enhance(upright)
+                    }
                 } catch (e: Exception) {
-                    Log.w(TAG, "Automatic crop unavailable; keeping full photo", e)
-                    upright
+                    Log.w(TAG, "Automatic crop unavailable; keeping enhanced full photo", e)
+                    runCatching {
+                        com.zynksoftware.documentscanner.common.utils.DocumentEnhancer.enhance(upright)
+                    }.getOrDefault(upright)
                 }
                 activity.runOnUiThread {
                     if (isAdded) {
