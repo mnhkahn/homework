@@ -4,6 +4,9 @@
     <string name="zdc_auto">Auto</string>
     <string name="zdc_manual">Manual</string>
     <string name="zdc_document_orientation_hint">Keep the title side at the top</string>
+    <string name="zdc_detected_auto_hint">Page found — hold steady to auto-shoot</string>
+    <string name="zdc_detected_manual_hint">Page locked — tap to shoot</string>
+    <string name="zdc_auto_capturing_hint">Hold still, shooting automatically…</string>
     <string name="zdc_image_read_failed">Failed to read image</string>
     <string name="zdc_photo_read_retry">Failed to read photo, please retake</string>
     <string name="zdc_photo_process_retry">Unable to process photo, please try again</string>

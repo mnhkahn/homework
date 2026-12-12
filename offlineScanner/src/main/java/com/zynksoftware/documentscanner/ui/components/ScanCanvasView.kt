@@ -51,6 +51,11 @@ internal class ScanCanvasView : FrameLayout {
     private val handlerClear = Handler(Looper.getMainLooper())
     private var hasShape = false
 
+    private val colorDetectedBorder = Color.rgb(41, 182, 246)
+    private val colorDetectedFill = Color.argb(38, 41, 182, 246)
+    private val colorLockingBorder = Color.rgb(34, 197, 94)
+    private val colorLockingFill = Color.argb(46, 34, 197, 94)
+
     private var pointer1: View = View(context)
     private var pointer2: View = View(context)
     private var pointer3: View = View(context)
@@ -126,7 +131,7 @@ internal class ScanCanvasView : FrameLayout {
     private var previewWidth: Float? = null
     private var previewHeight: Float? = null
 
-    fun showMappedShape(points: FloatArray) {
+    fun showMappedShape(points: FloatArray, locking: Boolean = false) {
         this.previewWidth = width.toFloat()
         this.previewHeight = height.toFloat()
         val pointer1x = points[0]
@@ -146,6 +151,9 @@ internal class ScanCanvasView : FrameLayout {
         pointer3.y = pointer3y
         pointer4.x = pointer4x
         pointer4.y = pointer4y
+        paint.color = if (locking) colorLockingFill else colorDetectedFill
+        border.color = if (locking) colorLockingBorder else colorDetectedBorder
+        cornerPaint.color = if (locking) colorLockingBorder else colorDetectedBorder
         hasShape = true
 
         handlerClear.removeCallbacks(runnable)

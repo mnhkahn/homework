@@ -37,7 +37,7 @@
                 android:layout_alignParentEnd="true"
                 android:layout_centerVertical="true"
                 android:padding="@dimen/zdc_x_small_padding"
-                android:text="@string/zdc_manual" />
+                android:text="@string/zdc_auto" />
 
         </RelativeLayout>
 

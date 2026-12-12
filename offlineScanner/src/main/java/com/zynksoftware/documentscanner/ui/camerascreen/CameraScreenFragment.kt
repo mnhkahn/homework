@@ -38,6 +38,7 @@ import com.zynksoftware.documentscanner.common.extensions.show
 import com.zynksoftware.documentscanner.common.utils.FileUriUtils
 import com.zynksoftware.documentscanner.model.DocumentScannerErrorModel
 import com.zynksoftware.documentscanner.ui.base.BaseFragment
+import com.zynksoftware.documentscanner.ui.components.scansurface.ScanHintState
 import com.zynksoftware.documentscanner.ui.components.scansurface.ScanSurfaceListener
 import com.zynksoftware.documentscanner.ui.scan.InternalScanActivity
 import kotlinx.android.synthetic.main.fragment_camera_screen.*
@@ -94,6 +95,7 @@ internal class CameraScreenFragment: BaseFragment(), ScanSurfaceListener  {
         scanSurfaceView.lifecycleOwner = this
         scanSurfaceView.listener = this
         scanSurfaceView.originalImageFile = getScanActivity().originalImageFile
+        autoButton.text = getString(if (scanSurfaceView.isAutoCaptureOn) R.string.zdc_auto else R.string.zdc_manual)
 
         checkForCameraPermissions()
         initListeners()
@@ -191,20 +193,40 @@ internal class CameraScreenFragment: BaseFragment(), ScanSurfaceListener  {
 
     override fun scanSurfacePictureTaken() {
         val activity = getScanActivity()
+        val previewQuad = scanSurfaceView.consumePendingPreviewQuad()
         Thread {
             try {
                 val bitmap = android.graphics.BitmapFactory.decodeFile(activity.originalImageFile.absolutePath)
                     ?: error(activity.getString(R.string.zdc_image_read_failed))
                 val upright = determineImageRotation(activity.originalImageFile, bitmap)
                 val cropped = try {
-                    val quad = com.zynksoftware.documentscanner.common.utils.NeuralDocumentDetector.detect(activity.applicationContext, upright)
-                    if (quad != null) {
-                        try {
-                            val p = quad.points
-                            com.zynksoftware.documentscanner.common.utils.OpenCvNativeBridge().getScannedBitmap(
-                                upright, p[0].x.toFloat(), p[0].y.toFloat(), p[1].x.toFloat(), p[1].y.toFloat(),
-                                p[2].x.toFloat(), p[2].y.toFloat(), p[3].x.toFloat(), p[3].y.toFloat())
-                        } finally { quad.contour.release() }
+                    val bridge = com.zynksoftware.documentscanner.common.utils.OpenCvNativeBridge()
+                    val corners: Array<org.opencv.core.Point>? =
+                        com.zynksoftware.documentscanner.common.utils.NeuralDocumentDetector.detect(activity.applicationContext, upright)
+                            ?.let { quad ->
+                                try { quad.points } finally { quad.contour.release() }
+                            }
+                            ?: bridge.getPoint(upright)?.let { contour ->
+                                try {
+                                    com.zynksoftware.documentscanner.common.utils.DocumentCornerOrder.order(contour.toArray())
+                                } finally {
+                                    contour.release()
+                                }
+                            }
+                            ?: previewQuad?.let { norm ->
+                                val scaled = Array(4) { i ->
+                                    org.opencv.core.Point(norm[i].x * upright.width, norm[i].y * upright.height)
+                                }
+                                com.zynksoftware.documentscanner.common.utils.DocumentCornerOrder.order(scaled)
+                            }
+                    if (corners != null) {
+                        bridge.getScannedBitmap(
+                            upright,
+                            corners[0].x.toFloat(), corners[0].y.toFloat(),
+                            corners[1].x.toFloat(), corners[1].y.toFloat(),
+                            corners[2].x.toFloat(), corners[2].y.toFloat(),
+                            corners[3].x.toFloat(), corners[3].y.toFloat(),
+                        )
                     } else {
                         com.zynksoftware.documentscanner.common.utils.DocumentEnhancer.enhance(upright)
                     }
@@ -260,5 +282,15 @@ internal class CameraScreenFragment: BaseFragment(), ScanSurfaceListener  {
 
     override fun showFlashModeOff() {
         flashButton.setImageResource(R.drawable.zdc_flash_off)
+    }
+
+    override fun onScanHintChanged(state: ScanHintState) {
+        if (!isAdded) return
+        view?.findViewById<android.widget.TextView>(R.id.documentOrientationHint)?.text = when (state) {
+            ScanHintState.SEARCHING -> getString(R.string.zdc_document_orientation_hint)
+            ScanHintState.DETECTED_AUTO -> getString(R.string.zdc_detected_auto_hint)
+            ScanHintState.DETECTED_MANUAL -> getString(R.string.zdc_detected_manual_hint)
+            ScanHintState.AUTO_CAPTURING -> getString(R.string.zdc_auto_capturing_hint)
+        }
     }
 }

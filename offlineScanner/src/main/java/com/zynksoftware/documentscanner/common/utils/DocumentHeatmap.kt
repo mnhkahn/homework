@@ -92,4 +92,16 @@ internal object DocumentHeatmap {
         270 -> Point((1 - v) * width, u * height)
         else -> Point(u * width, v * height)
     }
+
+    /** Inverse of [toBuffer]: maps a camera-buffer point back to upright normalized [0, 1] coordinates. */
+    fun fromBuffer(point: Point, width: Int, height: Int, rotation: Int): Point {
+        val nx = (point.x / width.coerceAtLeast(1)).coerceIn(0.0, 1.0)
+        val ny = (point.y / height.coerceAtLeast(1)).coerceIn(0.0, 1.0)
+        return when (rotation) {
+            90 -> Point(1.0 - ny, nx)
+            180 -> Point(1.0 - nx, 1.0 - ny)
+            270 -> Point(ny, 1.0 - nx)
+            else -> Point(nx, ny)
+        }
+    }
 }

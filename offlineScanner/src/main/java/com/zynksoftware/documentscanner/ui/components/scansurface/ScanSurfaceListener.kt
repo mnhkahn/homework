@@ -22,6 +22,13 @@ package com.zynksoftware.documentscanner.ui.components.scansurface
 
 import com.zynksoftware.documentscanner.model.DocumentScannerErrorModel
 
+internal enum class ScanHintState {
+    SEARCHING,
+    DETECTED_AUTO,
+    DETECTED_MANUAL,
+    AUTO_CAPTURING,
+}
+
 internal interface ScanSurfaceListener {
     fun scanSurfacePictureTaken()
     fun scanSurfaceShowProgress()
@@ -32,4 +39,5 @@ internal interface ScanSurfaceListener {
     fun hideFlash()
     fun showFlashModeOn()
     fun showFlashModeOff()
+    fun onScanHintChanged(state: ScanHintState) {}
 }

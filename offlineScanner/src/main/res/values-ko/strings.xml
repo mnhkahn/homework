@@ -4,6 +4,9 @@
     <string name="zdc_auto">자동 촬영</string>
     <string name="zdc_manual">수동 촬영</string>
     <string name="zdc_document_orientation_hint">제목이 있는 쪽이 위로 오게 하세요</string>
+    <string name="zdc_detected_auto_hint">페이지를 찾았어요 · 가만히 들면 자동 촬영</string>
+    <string name="zdc_detected_manual_hint">페이지를 인식했어요 · 눌러서 촬영</string>
+    <string name="zdc_auto_capturing_hint">흔들지 마세요 · 자동 촬영 중…</string>
     <string name="zdc_image_read_failed">이미지를 불러오지 못했습니다</string>
     <string name="zdc_photo_read_retry">사진을 불러오지 못했습니다. 다시 촬영해 주세요</string>
     <string name="zdc_photo_process_retry">사진을 처리할 수 없습니다. 다시 시도해 주세요</string>

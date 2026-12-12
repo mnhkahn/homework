@@ -4,6 +4,9 @@
     <string name="zdc_auto">自动拍摄</string>
     <string name="zdc_manual">手动拍摄</string>
     <string name="zdc_document_orientation_hint">有标题的那头朝上</string>
+    <string name="zdc_detected_auto_hint">已识别页面，稳住自动拍</string>
+    <string name="zdc_detected_manual_hint">已框住页面，点击拍照</string>
+    <string name="zdc_auto_capturing_hint">稳住，正在自动拍照…</string>
     <string name="zdc_image_read_failed">图片读取失败</string>
     <string name="zdc_photo_read_retry">照片读取失败，请重新拍摄</string>
     <string name="zdc_photo_process_retry">无法处理照片，请重试</string>

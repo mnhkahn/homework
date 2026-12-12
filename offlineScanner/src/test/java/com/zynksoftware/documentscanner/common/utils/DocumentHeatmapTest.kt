@@ -46,6 +46,9 @@ class DocumentHeatmapTest {
             val actual = DocumentHeatmap.toBuffer(0.25, 0.75, 800, 600, rotation)
             assertEquals(point.first, actual.x, 0.01)
             assertEquals(point.second, actual.y, 0.01)
+            val roundTrip = DocumentHeatmap.fromBuffer(actual, 800, 600, rotation)
+            assertEquals(0.25, roundTrip.x, 0.001)
+            assertEquals(0.75, roundTrip.y, 0.001)
             assertNotNull(DocumentHeatmap.decode(page(), 800, 600, rotation))
         }
     }
