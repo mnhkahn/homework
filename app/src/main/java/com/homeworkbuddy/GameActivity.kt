@@ -9,6 +9,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -33,6 +35,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.AlertDialog
@@ -108,6 +111,8 @@ class GameActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val homework = intent.getBooleanExtra(EXTRA_HOMEWORK, false)
+        val requestedTitle = intent.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() }
+        val requestedPrintable = intent.getBooleanExtra(EXTRA_PRINTABLE, false)
         val requestedUrl = intent.getStringExtra(EXTRA_URL)
         val url = requestedUrl?.takeIf {
             if (homework) HomeworkLinks.isWebUrl(it) else isAllowedCyeamToolUrl(it)
@@ -123,10 +128,22 @@ class GameActivity : ComponentActivity() {
             return
         }
         hideNavigationBar()
-        setContent { MaterialTheme { GameScreen(url, ::finish, homework, ::requestMicrophone, ::cancelMicrophoneRequest) { canceled ->
-            // A canceled WebView request is no longer valid: just forget it.
-            if (microphoneRequest === canceled) microphoneRequest = null
-        } } }
+        setContent {
+            MaterialTheme {
+                GameScreen(
+                    initialUrl = url,
+                    initialTitle = requestedTitle,
+                    initialPrintable = requestedPrintable,
+                    finish = ::finish,
+                    homework = homework,
+                    requestMicrophone = ::requestMicrophone,
+                    cancelMicrophoneRequest = ::cancelMicrophoneRequest,
+                ) { canceled ->
+                    // A canceled WebView request is no longer valid: just forget it.
+                    if (microphoneRequest === canceled) microphoneRequest = null
+                }
+            }
+        }
     }
 
     override fun onResume() {
@@ -167,13 +184,25 @@ class GameActivity : ComponentActivity() {
     companion object {
         const val GAME_24_URL = "https://www.cyeam.com/game/24"
         const val SUDOKU_URL = "https://www.cyeam.com/game/sudoku"
-        const val ARITHMETIC_URL = "https://www.cyeam.com/tool/arithmetic"
+        const val TOOLS_URL = "https://homework.cyeam.com/tools"
+        const val ARITHMETIC_URL = "https://homework.cyeam.com/tools/arithmetic"
+        const val PINYIN_URL = "https://homework.cyeam.com/tools/pinyin"
+        const val DICTIONARY_URL = "https://homework.cyeam.com/tools/dictionary"
+        const val TEMPLATES_URL = "https://homework.cyeam.com/tools/templates"
+        const val LEGACY_ARITHMETIC_URL = "https://www.cyeam.com/tool/arithmetic"
         const val ENGLISH_READING_URL = "https://www.cyeam.com/ai/translate"
         private const val EXTRA_URL = "game_url"
         private const val EXTRA_HOMEWORK = "homework_link"
+        private const val EXTRA_TITLE = "tool_title"
+        private const val EXTRA_PRINTABLE = "tool_printable"
 
-        fun intent(context: Context, url: String) =
-            Intent(context, GameActivity::class.java).putExtra(EXTRA_URL, url)
+        fun intent(context: Context, url: String, title: String? = null, printable: Boolean = false) =
+            Intent(context, GameActivity::class.java)
+                .putExtra(EXTRA_URL, url)
+                .apply {
+                    if (!title.isNullOrBlank()) putExtra(EXTRA_TITLE, title)
+                    if (printable) putExtra(EXTRA_PRINTABLE, true)
+                }
 
         fun homeworkIntent(context: Context, url: String) =
             intent(context, url).putExtra(EXTRA_HOMEWORK, true)
@@ -184,23 +213,28 @@ class GameActivity : ComponentActivity() {
             context.startActivity(homeworkIntent(context, url))
         }
 
-        private fun isAllowedCyeamToolUrl(url: String): Boolean {
-            if (url == GAME_24_URL || url == SUDOKU_URL || url == ARITHMETIC_URL || url == ENGLISH_READING_URL) return true
+        internal fun isAllowedCyeamToolUrl(url: String): Boolean =
+            StudyToolsCatalog.isAllowedToolUrl(url)
 
-            // Vocabulary tasks append the assigned words as a query parameter to the
-            // same first-party translate page. Keep that learning flow in the
-            // app-owned WebView instead of handing the URL to an external browser.
+        internal fun isPrintableToolsUrl(url: String): Boolean {
             val uri = Uri.parse(url)
-            return uri.scheme == "https" && uri.host == "www.cyeam.com" &&
-                uri.path == "/ai/translate" && !uri.getQueryParameter("words").isNullOrBlank()
+            return uri.scheme == "https" && uri.host == "homework.cyeam.com" &&
+                (uri.path == "/tools" || uri.path?.startsWith("/tools/") == true)
         }
 
-        fun titleFor(context: Context, url: String): String = when (url) {
-            GAME_24_URL -> context.getString(R.string.tool_game_24)
-            SUDOKU_URL -> context.getString(R.string.tool_sudoku)
-            ARITHMETIC_URL -> context.getString(R.string.tool_arithmetic)
-            ENGLISH_READING_URL -> context.getString(R.string.tool_english_reading)
-            else -> if (Uri.parse(url).path == "/ai/translate") context.getString(R.string.tool_vocabulary) else context.getString(R.string.tool_study_apps)
+        fun titleFor(context: Context, url: String): String {
+            val normalized = url.substringBefore('?').substringBefore('#').trimEnd('/')
+            return when (normalized) {
+                GAME_24_URL -> context.getString(R.string.tool_game_24)
+                SUDOKU_URL -> context.getString(R.string.tool_sudoku)
+                ARITHMETIC_URL, LEGACY_ARITHMETIC_URL -> context.getString(R.string.tool_arithmetic)
+                PINYIN_URL -> context.getString(R.string.tool_pinyin)
+                DICTIONARY_URL -> context.getString(R.string.tool_dictionary)
+                TEMPLATES_URL -> context.getString(R.string.tool_templates)
+                TOOLS_URL -> context.getString(R.string.tool_study_tools)
+                ENGLISH_READING_URL -> context.getString(R.string.tool_english_reading)
+                else -> if (Uri.parse(url).path == "/ai/translate") context.getString(R.string.tool_vocabulary) else context.getString(R.string.tool_study_apps)
+            }
         }
     }
 }
@@ -209,6 +243,8 @@ class GameActivity : ComponentActivity() {
 @Composable
 private fun GameScreen(
     initialUrl: String,
+    initialTitle: String? = null,
+    initialPrintable: Boolean = false,
     finish: () -> Unit,
     homework: Boolean = false,
     requestMicrophone: (PermissionRequest, String?) -> Unit,
@@ -217,6 +253,7 @@ private fun GameScreen(
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var ttsBridge by remember { mutableStateOf<WebViewTtsBridge?>(null) }
+    var currentUrl by remember(initialUrl) { mutableStateOf(initialUrl) }
     var pageError by remember { mutableStateOf<String?>(null) }
     val goBack = {
         webView?.takeIf(WebView::canGoBack)?.goBack() ?: finish()
@@ -234,12 +271,34 @@ private fun GameScreen(
                     Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.game_back_to_study_apps))
                 }
                 val ctx = LocalContext.current
+                val pageTitle = when {
+                    homework -> stringResource(R.string.game_homework_link)
+                    currentUrl == initialUrl && !initialTitle.isNullOrBlank() -> initialTitle
+                    else -> GameActivity.titleFor(ctx, currentUrl)
+                }
                 Text(
-                    if (homework) stringResource(R.string.game_homework_link) else GameActivity.titleFor(ctx, initialUrl),
+                    pageTitle,
                     modifier = Modifier.padding(start = 14.dp),
                     fontSize = 24.sp,
                 )
                 Spacer(Modifier.weight(1f))
+                val showPrint = (currentUrl == initialUrl && initialPrintable) || GameActivity.isPrintableToolsUrl(currentUrl)
+                if (showPrint) {
+                    FilledTonalIconButton(
+                        onClick = {
+                            val view = webView ?: return@FilledTonalIconButton
+                            val printManager = ctx.getSystemService(Context.PRINT_SERVICE) as? PrintManager
+                            printManager?.print(
+                                pageTitle,
+                                view.createPrintDocumentAdapter(pageTitle),
+                                PrintAttributes.Builder().build(),
+                            )
+                        },
+                        modifier = Modifier.padding(end = 8.dp),
+                    ) {
+                        Icon(Icons.Outlined.Print, stringResource(R.string.game_print_page))
+                    }
+                }
                 FilledTonalIconButton(onClick = {
                     webView?.apply {
                         // Clear HTTP resources, preserving cookies and saved learning text.
@@ -281,6 +340,7 @@ private fun GameScreen(
                             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                                 cancelMicrophoneRequest()
                                 bridge.cancel()
+                                if (!url.isNullOrBlank()) currentUrl = url
                             }
 
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {

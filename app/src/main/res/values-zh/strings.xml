@@ -459,7 +459,12 @@
     <string name="time_hour">时</string>
     <string name="time_minute">分</string>
     <string name="time_to">至</string>
-    <string name="tool_arithmetic">口算</string>
+    <string name="tool_arithmetic">口算大通关</string>
+    <string name="tool_pinyin">看拼音写字</string>
+    <string name="tool_dictionary">查字典</string>
+    <string name="tool_templates">模板下载</string>
+    <string name="tool_study_tools">学习工具</string>
+    <string name="game_print_page">打印页面</string>
     <string name="tool_english_reading">英语跟读</string>
     <string name="tool_game_24">24 点</string>
     <string name="tool_study_apps">学习应用</string>

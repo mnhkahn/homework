@@ -459,7 +459,12 @@
     <string name="time_hour">時</string>
     <string name="time_minute">分</string>
     <string name="time_to">〜</string>
-    <string name="tool_arithmetic">暗算</string>
+    <string name="tool_arithmetic">暗算プリント</string>
+    <string name="tool_pinyin">ピンイン漢字練習</string>
+    <string name="tool_dictionary">漢字辞典</string>
+    <string name="tool_templates">テンプレート</string>
+    <string name="tool_study_tools">学習ツール</string>
+    <string name="game_print_page">ページを印刷</string>
     <string name="tool_english_reading">英語音読</string>
     <string name="tool_game_24">24 ゲーム</string>
     <string name="tool_study_apps">学習アプリ</string>

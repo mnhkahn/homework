@@ -72,10 +72,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ManageSearch
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.Face
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
@@ -555,6 +558,10 @@ private fun ChildLauncher(activity: ChildLauncherActivity) {
     val policy = remember { KioskPolicy(activity) }
     val available = remember { policy.launchableApps().associateBy { it.packageName } }
     val apps = policy.studyPackages.mapNotNull(available::get).sortedBy { it.label }
+    var tools by remember { mutableStateOf(StudyToolsCatalog.cachedOrDefault(activity)) }
+    LaunchedEffect(Unit) {
+        StudyToolsCatalog.refresh(activity)?.let { tools = it }
+    }
     var volume by remember { mutableStateOf(policy.currentStudyVolume) }
     val minimumVolume = policy.minimumStudyVolume
     val maximumVolume = policy.maximumStudyVolume
@@ -597,42 +604,10 @@ private fun ChildLauncher(activity: ChildLauncherActivity) {
                         activity.startActivity(Intent(activity, MainActivity::class.java))
                     }
                 }
-                item(key = "cyeam-24") {
-                    LauncherCard(stringResource(R.string.tool_game_24), icon = {
-                        Image(
-                            painterResource(R.drawable.cyeam_game_24),
-                            null,
-                            modifier = Modifier.size(56.dp),
-                            contentScale = ContentScale.Fit,
-                        )
-                    }) {
-                        activity.startActivity(GameActivity.intent(activity, GameActivity.GAME_24_URL))
-                    }
-                }
-                item(key = "cyeam-sudoku") {
-                    LauncherCard(stringResource(R.string.tool_sudoku), icon = {
-                        Image(
-                            painterResource(R.drawable.cyeam_game_sudoku),
-                            null,
-                            modifier = Modifier.size(56.dp),
-                            contentScale = ContentScale.Fit,
-                        )
-                    }) {
-                        activity.startActivity(GameActivity.intent(activity, GameActivity.SUDOKU_URL))
-                    }
-                }
-                item(key = "cyeam-arithmetic") {
-                    LauncherCard(stringResource(R.string.tool_arithmetic), icon = {
-                        Icon(Icons.Outlined.Calculate, null, modifier = Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
-                    }) {
-                        activity.startActivity(GameActivity.intent(activity, GameActivity.ARITHMETIC_URL))
-                    }
-                }
-                item(key = "cyeam-english-reading") {
-                    LauncherCard(stringResource(R.string.tool_english_reading), icon = {
-                        Icon(Icons.Outlined.RecordVoiceOver, null, modifier = Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
-                    }) {
-                        activity.startActivity(GameActivity.intent(activity, GameActivity.ENGLISH_READING_URL))
+                items(tools, key = { it.id }) { tool ->
+                    val label = tool.displayTitle()
+                    LauncherCard(label, icon = { StudyToolIcon(tool.icon) }) {
+                        activity.startActivity(GameActivity.intent(activity, tool.url, title = label, printable = tool.printable))
                     }
                 }
                 items(apps, key = { it.packageName }) { app ->
@@ -648,6 +623,30 @@ private fun ChildLauncher(activity: ChildLauncherActivity) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun StudyToolIcon(iconKey: String) {
+    when (iconKey) {
+        "game_24" -> Image(
+            painterResource(R.drawable.cyeam_game_24),
+            null,
+            modifier = Modifier.size(56.dp),
+            contentScale = ContentScale.Fit,
+        )
+        "sudoku" -> Image(
+            painterResource(R.drawable.cyeam_game_sudoku),
+            null,
+            modifier = Modifier.size(56.dp),
+            contentScale = ContentScale.Fit,
+        )
+        "calculate" -> Icon(Icons.Outlined.Calculate, null, modifier = Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
+        "pinyin" -> Icon(Icons.Outlined.EditNote, null, modifier = Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
+        "dictionary" -> Icon(Icons.AutoMirrored.Outlined.ManageSearch, null, modifier = Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
+        "templates" -> Icon(Icons.Outlined.Description, null, modifier = Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
+        "reading" -> Icon(Icons.Outlined.RecordVoiceOver, null, modifier = Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
+        else -> Icon(Icons.Outlined.Apps, null, modifier = Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
     }
 }
 

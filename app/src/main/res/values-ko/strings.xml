@@ -459,7 +459,12 @@
     <string name="time_hour">시</string>
     <string name="time_minute">분</string>
     <string name="time_to">~</string>
-    <string name="tool_arithmetic">암산</string>
+    <string name="tool_arithmetic">암산 연습</string>
+    <string name="tool_pinyin">병음 한자 쓰기</string>
+    <string name="tool_dictionary">한자 사전</string>
+    <string name="tool_templates">인쇄 템플릿</string>
+    <string name="tool_study_tools">학습 도구</string>
+    <string name="game_print_page">페이지 인쇄</string>
     <string name="tool_english_reading">영어 따라읽기</string>
     <string name="tool_game_24">24 게임</string>
     <string name="tool_study_apps">학습 앱</string>

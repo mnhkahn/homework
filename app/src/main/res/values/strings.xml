@@ -460,6 +460,11 @@
     <string name="time_minute">Min</string>
     <string name="time_to">to</string>
     <string name="tool_arithmetic">Mental Math</string>
+    <string name="tool_pinyin">Pinyin Writing</string>
+    <string name="tool_dictionary">Dictionary</string>
+    <string name="tool_templates">Print Templates</string>
+    <string name="tool_study_tools">Study Tools</string>
+    <string name="game_print_page">Print page</string>
     <string name="tool_english_reading">Read Along</string>
     <string name="tool_game_24">24 Game</string>
     <string name="tool_study_apps">Study Apps</string>
