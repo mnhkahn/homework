@@ -1,6 +1,7 @@
 package com.homeworkbuddy
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -14,6 +15,10 @@ import com.zynksoftware.documentscanner.ui.DocumentScanner
 
 /** Offline document capture; returns the already cropped image to the homework flow. */
 class HomeworkScanActivity : ScanActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         DocumentScanner.init(this)
         super.onCreate(savedInstanceState)
@@ -38,7 +43,7 @@ class HomeworkScanActivity : ScanActivity() {
     override fun onSuccess(scannerResults: ScannerResults) {
         val file = scannerResults.transformedImageFile ?: scannerResults.croppedImageFile
         if (file == null) {
-            Toast.makeText(this, "没有获取到裁剪照片", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, R.string.scan_no_cropped_photo, Toast.LENGTH_LONG).show()
             setResult(Activity.RESULT_CANCELED)
         } else {
             setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_RESULT_PATH, file.absolutePath))
@@ -47,7 +52,7 @@ class HomeworkScanActivity : ScanActivity() {
     }
 
     override fun onError(error: DocumentScannerErrorModel) {
-        Toast.makeText(this, "扫描失败：${error.errorMessage}", Toast.LENGTH_LONG).show()
+        Toast.makeText(this, getString(R.string.scan_failed, error.errorMessage), Toast.LENGTH_LONG).show()
     }
 
     override fun onClose() { finish() }

@@ -63,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
@@ -126,11 +127,16 @@ private class ParentPinStore(context: Context) {
 }
 
 class KioskSettingsActivity : FragmentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     var parentAuthRevision by mutableIntStateOf(0)
         private set
+    internal var recreatingForLocale = false
 
     override fun onStop() {
-        if (ParentTotpStore(this).configured) { ParentPinStore(this).clearSession(); parentAuthRevision++ }
+        if (!isChangingConfigurations && !recreatingForLocale && ParentTotpStore(this).configured) { ParentPinStore(this).clearSession(); parentAuthRevision++ }
         super.onStop()
     }
 
@@ -163,7 +169,7 @@ class KioskSettingsActivity : FragmentActivity() {
 private fun ParentGate(activity: KioskSettingsActivity) {
     val store = remember { ParentPinStore(activity) }
     val totp = remember { ParentTotpStore(activity) }
-    var authenticated by remember { mutableStateOf(!totp.configured && store.isSessionValid()) }
+    var authenticated by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(!totp.configured && store.isSessionValid()) }
     val authRevision = activity.parentAuthRevision
     LaunchedEffect(authRevision) { if (authRevision > 0 && !store.isSessionValid()) authenticated = false }
     var useRecovery by remember { mutableStateOf(false) }
@@ -181,8 +187,8 @@ private fun ParentGate(activity: KioskSettingsActivity) {
     }
     val promptInfo = remember {
         BiometricPrompt.PromptInfo.Builder()
-            .setTitle("家长验证")
-            .setSubtitle("请使用系统人脸、指纹或锁屏验证进入家长设置")
+            .setTitle(activity.getString(R.string.parent_auth_title))
+            .setSubtitle(activity.getString(R.string.parent_auth_biometric_subtitle))
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
             .build()
     }
@@ -194,7 +200,7 @@ private fun ParentGate(activity: KioskSettingsActivity) {
             }
 
             override fun onAuthenticationFailed() {
-                error = "未识别，请重试或使用家长 PIN"
+                error = activity.getString(R.string.parent_auth_biometric_failed)
             }
 
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
@@ -215,42 +221,42 @@ private fun ParentGate(activity: KioskSettingsActivity) {
                 onClick = activity::finish,
                 modifier = Modifier.align(Alignment.TopStart).size(58.dp),
                 colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-            ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回", modifier = Modifier.size(32.dp)) }
+            ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back), modifier = Modifier.size(32.dp)) }
             val gateWidth = if (BuildConfig.PLAY_DISTRIBUTION) .78f else .55f
             Column(Modifier.fillMaxWidth(gateWidth), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (totp.configured || hasPin) "家长验证" else "设置家长 PIN", fontSize = 28.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(if (totp.configured || hasPin) R.string.parent_auth_title else R.string.parent_set_pin_title), fontSize = 28.sp, fontWeight = FontWeight.Medium)
                 if (hasPin && !totp.configured && systemAuthAvailable) {
                     Spacer(Modifier.height(14.dp))
                     OutlinedButton(onClick = { biometricPrompt.authenticate(promptInfo) }) {
                         Icon(Icons.Outlined.Face, null)
                         Spacer(Modifier.size(8.dp))
-                        Text("使用人脸或指纹")
+                        Text(stringResource(R.string.parent_auth_use_biometric))
                     }
-                    Text("也可以使用锁屏验证或家长 PIN", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    Text(stringResource(R.string.parent_auth_alt_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
                 }
                 Spacer(Modifier.height(18.dp))
-                OutlinedTextField(pin, { pin = if (totp.configured && useRecovery) it.filter(Char::isLetterOrDigit).uppercase().take(16) else it.filter(Char::isDigit).take(if (totp.configured) 6 else 8) }, label = { Text(if (totp.configured) { if (useRecovery) "一次性恢复码" else "6 位动态验证码" } else "4–8 位数字 PIN") }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = if (totp.configured && useRecovery) KeyboardType.Password else KeyboardType.NumberPassword), singleLine = true)
-                if (totp.configured) TextButton(onClick = { useRecovery = !useRecovery; pin = ""; error = null }) { Text(if (useRecovery) "使用动态验证码" else "使用恢复码") }
+                OutlinedTextField(pin, { pin = if (totp.configured && useRecovery) it.filter(Char::isLetterOrDigit).uppercase().take(16) else it.filter(Char::isDigit).take(if (totp.configured) 6 else 8) }, label = { Text(stringResource(if (totp.configured) { if (useRecovery) R.string.parent_auth_recovery_code else R.string.parent_auth_totp_code } else R.string.parent_auth_pin_label)) }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = if (totp.configured && useRecovery) KeyboardType.Password else KeyboardType.NumberPassword), singleLine = true)
+                if (totp.configured) TextButton(onClick = { useRecovery = !useRecovery; pin = ""; error = null }) { Text(stringResource(if (useRecovery) R.string.parent_auth_switch_totp else R.string.parent_auth_switch_recovery)) }
                 if (!hasPin && !totp.configured) {
                     Spacer(Modifier.height(10.dp))
-                    OutlinedTextField(confirm, { confirm = it.filter(Char::isDigit).take(8) }, label = { Text("再次输入 PIN") }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), singleLine = true)
+                    OutlinedTextField(confirm, { confirm = it.filter(Char::isDigit).take(8) }, label = { Text(stringResource(R.string.parent_auth_confirm_pin)) }, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword), singleLine = true)
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 10.dp)) }
                 Spacer(Modifier.height(18.dp))
                 Button(onClick = {
                     when {
                         totp.configured && totp.verify(pin, useRecovery) -> { store.markAuthenticated(); authenticated = true; error = null }
-                        totp.configured -> error = if (System.currentTimeMillis() < totp.lockedUntil) "尝试次数过多，请等待 30 秒。" else "验证码无效或已使用，请检查设备时间后重试。"
+                        totp.configured -> error = activity.getString(if (System.currentTimeMillis() < totp.lockedUntil) R.string.totp_too_many_attempts else R.string.totp_invalid_or_used)
                         hasPin && store.verify(pin) -> { store.markAuthenticated(); authenticated = true }
-                        hasPin -> error = "PIN 不正确"
-                        pin.length !in 4..8 -> error = "请输入 4–8 位数字"
-                        pin != confirm -> error = "两次输入不一致"
+                        hasPin -> error = activity.getString(R.string.parent_auth_pin_incorrect)
+                        pin.length !in 4..8 -> error = activity.getString(R.string.parent_auth_pin_length_error)
+                        pin != confirm -> error = activity.getString(R.string.parent_auth_pin_mismatch)
                         else -> { store.set(pin); store.markAuthenticated(); hasPin = true; authenticated = true }
                     }
-                }) { Text(if (hasPin || totp.configured) "进入家长设置" else "保存并进入") }
+                }) { Text(stringResource(if (hasPin || totp.configured) R.string.parent_auth_enter else R.string.parent_auth_save_enter)) }
                 Spacer(Modifier.height(18.dp))
                 if (BuildConfig.PLAY_DISTRIBUTION) {
-                    TextButton(onClick = { openPlayPrivacyPolicy(activity) }) { Text("隐私政策") }
+                    TextButton(onClick = { openPlayPrivacyPolicy(activity) }) { Text(stringResource(R.string.privacy_policy)) }
                 } else AppUpdateActions(activity)
             }
         }
@@ -260,7 +266,7 @@ private fun ParentGate(activity: KioskSettingsActivity) {
 @Composable
 private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
     var showGuide by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    if (showGuide) ParentWelcomeGuide(finishLabel = "返回家长设置") { showGuide = false }
+    if (showGuide) ParentWelcomeGuide(finishLabel = stringResource(R.string.back_to_parent_settings)) { showGuide = false }
     if (BuildConfig.PLAY_DISTRIBUTION) {
         LazyColumn(
             Modifier.fillMaxSize().padding(horizontal = 24.dp),
@@ -268,13 +274,14 @@ private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                TextButton(onClick = activity::finish) { Text("返回作业") }
-                Text("家长设置", fontSize = 28.sp, fontWeight = FontWeight.Medium)
+                TextButton(onClick = activity::finish) { Text(stringResource(R.string.back_to_homework)) }
+                Text(stringResource(R.string.parent_settings_title), fontSize = 28.sp, fontWeight = FontWeight.Medium)
             }
-            item { TextButton(onClick = { showGuide = true }) { Text("家长使用指南") } }
+            item { TextButton(onClick = { showGuide = true }) { Text(stringResource(R.string.parent_guide_button)) } }
+            item { LanguageSettingsCard(activity) { activity.recreatingForLocale = true } }
             item { ParentTotpSettings(onChanged = { ParentPinStore(activity).clearSession() }) }
             item { PreviewRequirementsSettings(activity) }
-            item { TextButton(onClick = { openPlayPrivacyPolicy(activity) }) { Text("隐私政策") } }
+            item { TextButton(onClick = { openPlayPrivacyPolicy(activity) }) { Text(stringResource(R.string.privacy_policy)) } }
         }
         return
     }
@@ -300,7 +307,7 @@ private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
         showOpenVerification = false
         policy.pause(15, activity, parentVerified = true)
         openHistoryRevision++
-        message = "已临时进入普通模式 15 分钟（今日第 ${policy.temporaryOpenCountToday} 次）"
+        message = activity.getString(R.string.kiosk_temp_open_entered, policy.temporaryOpenCountToday)
     })
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentPadding = PaddingValues(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -310,16 +317,18 @@ private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
                     onClick = activity::finish,
                     modifier = Modifier.size(58.dp),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回作业", modifier = Modifier.size(32.dp)) }
+                ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back_to_homework), modifier = Modifier.size(32.dp)) }
                 Spacer(Modifier.size(16.dp))
                 Column {
-                    Text("家长设置", fontSize = 30.sp, fontWeight = FontWeight.Medium)
-                    Text(if (policy.isDeviceOwner) "设备管理权限已启用" else "尚未成为 Device Owner", color = if (policy.isDeviceOwner) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error)
-                    Text("当前：${if (policy.mode() == KioskMode.STUDY) "学习模式" else "普通模式"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.parent_settings_title), fontSize = 30.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(if (policy.isDeviceOwner) R.string.kiosk_device_owner_enabled else R.string.kiosk_device_owner_disabled), color = if (policy.isDeviceOwner) Color(0xFF2E7D32) else MaterialTheme.colorScheme.error)
+                    val modeLabel = stringResource(if (policy.mode() == KioskMode.STUDY) R.string.kiosk_mode_study else R.string.kiosk_mode_normal)
+                    Text(stringResource(R.string.kiosk_current_mode, modeLabel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        item { TextButton(onClick = { showGuide = true }) { Text("家长使用指南") } }
+        item { TextButton(onClick = { showGuide = true }) { Text(stringResource(R.string.parent_guide_button)) } }
+        item { LanguageSettingsCard(activity) }
         item { ParentTotpSettings(onChanged = { ParentPinStore(activity).clearSession() }) }
         item { PreviewRequirementsSettings(activity) }
         item { HeadPoseHistoryCard() }
@@ -327,47 +336,47 @@ private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
         if (!policy.isDeviceOwner) item {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3CE))) {
                 Column(Modifier.padding(18.dp)) {
-                    Text("先安装当前 APK，再通过电脑执行：", fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.kiosk_adb_hint_title), fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(8.dp))
                     Text("adb shell dpm set-device-owner --user 0 com.homeworkbuddy/.HomeworkDeviceAdminReceiver", fontSize = 13.sp)
-                    Text("设置成功前，下面的锁定按钮不会生效。", modifier = Modifier.padding(top = 8.dp))
+                    Text(stringResource(R.string.kiosk_adb_hint_footer), modifier = Modifier.padding(top = 8.dp))
                 }
             }
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF4FF)), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("管控与紧急出口", fontSize = 21.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.kiosk_control_title), fontSize = 21.sp, fontWeight = FontWeight.Medium)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
                         Button(enabled = policy.isDeviceOwner, onClick = {
                             if (ParentTotpStore(activity).configured) showOpenVerification = true
-                            else { policy.pause(15, activity); openHistoryRevision++; message = "已临时进入普通模式 15 分钟（今日第 ${policy.temporaryOpenCountToday} 次）" }
-                        }) { Icon(Icons.Outlined.LockOpen, null); Spacer(Modifier.size(7.dp)); Text("临时开放 15 分钟") }
-                        Button(enabled = policy.isDeviceOwner, onClick = { policy.guardFor(0, activity); openHistoryRevision++; message = "已进入学习模式，守护至今天结束" }) { Icon(Icons.Outlined.Lock, null); Spacer(Modifier.size(7.dp)); Text("守护至今天结束") }
+                            else { policy.pause(15, activity); openHistoryRevision++; message = activity.getString(R.string.kiosk_temp_open_entered, policy.temporaryOpenCountToday) }
+                        }) { Icon(Icons.Outlined.LockOpen, null); Spacer(Modifier.size(7.dp)); Text(stringResource(R.string.kiosk_temp_open_15m)) }
+                        Button(enabled = policy.isDeviceOwner, onClick = { policy.guardFor(0, activity); openHistoryRevision++; message = activity.getString(R.string.kiosk_guard_today_entered) }) { Icon(Icons.Outlined.Lock, null); Spacer(Modifier.size(7.dp)); Text(stringResource(R.string.kiosk_guard_today)) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
-                        OutlinedButton(enabled = policy.isDeviceOwner, onClick = { policy.resume(activity); openHistoryRevision++ }) { Icon(Icons.Outlined.RestartAlt, null); Spacer(Modifier.size(7.dp)); Text("结束临时开放") }
-                        OutlinedButton(enabled = policy.isDeviceOwner, onClick = policy::openStudyLauncher) { Icon(Icons.Outlined.Apps, null); Spacer(Modifier.size(7.dp)); Text("查看学习应用") }
+                        OutlinedButton(enabled = policy.isDeviceOwner, onClick = { policy.resume(activity); openHistoryRevision++ }) { Icon(Icons.Outlined.RestartAlt, null); Spacer(Modifier.size(7.dp)); Text(stringResource(R.string.kiosk_end_temp_open)) }
+                        OutlinedButton(enabled = policy.isDeviceOwner, onClick = policy::openStudyLauncher) { Icon(Icons.Outlined.Apps, null); Spacer(Modifier.size(7.dp)); Text(stringResource(R.string.kiosk_view_study_apps)) }
                     }
-                    Text("今日临时开放 ${policy.temporaryOpenCountToday} 次", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-                    Text("最近临时开放记录", fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
+                    Text(stringResource(R.string.kiosk_temp_open_count_today, policy.temporaryOpenCountToday), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
+                    Text(stringResource(R.string.kiosk_recent_open_history), fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 12.dp))
+                    val dateTimeFormat = java.time.format.DateTimeFormatter.ofPattern(stringResource(R.string.date_format_month_day_time), AppLocaleManager.getEffectiveLocale(activity))
                     if (openHistory.isEmpty()) {
-                        Text("暂无时间明细；更新前只记录了每日次数。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.kiosk_no_open_history), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (policy.temporaryOpenUntil > 0) {
                             val lastEnd = java.time.Instant.ofEpochMilli(policy.temporaryOpenUntil).atZone(java.time.ZoneId.systemDefault())
-                                .format(java.time.format.DateTimeFormatter.ofPattern("M月d日 HH:mm"))
-                            Text("旧记录中最近保存的计划截止：$lastEnd（没有开始时间）", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                .format(dateTimeFormat)
+                            Text(stringResource(R.string.kiosk_legacy_planned_end, lastEnd), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     } else {
-                        val format = java.time.format.DateTimeFormatter.ofPattern("M月d日 HH:mm")
                         openHistory.take(10).forEach { record ->
-                            val start = java.time.Instant.ofEpochMilli(record.startedAt).atZone(java.time.ZoneId.systemDefault()).format(format)
-                            val end = java.time.Instant.ofEpochMilli(record.endedAt ?: record.plannedEnd).atZone(java.time.ZoneId.systemDefault()).format(format)
-                            val suffix = when {
-                                record.endedAt != null -> "提前结束"
-                                System.currentTimeMillis() < record.plannedEnd -> "进行中，预计结束"
-                                else -> "计划截止"
-                            }
+                            val start = java.time.Instant.ofEpochMilli(record.startedAt).atZone(java.time.ZoneId.systemDefault()).format(dateTimeFormat)
+                            val end = java.time.Instant.ofEpochMilli(record.endedAt ?: record.plannedEnd).atZone(java.time.ZoneId.systemDefault()).format(dateTimeFormat)
+                            val suffix = stringResource(when {
+                                record.endedAt != null -> R.string.kiosk_history_ended_early
+                                System.currentTimeMillis() < record.plannedEnd -> R.string.kiosk_history_in_progress
+                                else -> R.string.kiosk_history_planned_end
+                            })
                             Text("$start — $end · ${record.source} · $suffix", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 5.dp))
                         }
                     }
@@ -378,51 +387,51 @@ private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF4FF)), shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text("设备网关连接", fontSize = 21.sp, fontWeight = FontWeight.Medium)
-                    Text("扫码绑定这台平板，让李老师可查询作业、发送通知、请求拍照和临时开放 15 分钟。", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(if (screenshotAvailable) "屏幕截图服务已连接" else "屏幕截图服务未连接", modifier = Modifier.padding(top = 10.dp))
-                    Text("远程拍照检查会同时上传当前屏幕，包括桌面及其他应用。需 Android 11 及以上，并在系统无障碍设置中启用“作业小伙伴屏幕截图”。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.teacher_gateway_title), fontSize = 21.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.kiosk_gateway_desc), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(if (screenshotAvailable) R.string.kiosk_screenshot_connected else R.string.kiosk_screenshot_disconnected), modifier = Modifier.padding(top = 10.dp))
+                    Text(stringResource(R.string.kiosk_screenshot_desc), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(enabled = Build.VERSION.SDK_INT >= 30, onClick = {
                         policy.allowScreenshotSettings()
                         runCatching { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                             .onFailure {
                                 if (policy.isScreenshotSettingsAllowed) policy.revokeScreenshotSettings()
-                                message = "无法打开无障碍设置：${it.message}"
+                                message = activity.getString(R.string.kiosk_accessibility_open_error, it.message.orEmpty())
                             }
-                    }) { Text("配置屏幕截图权限") }
-                    Button(onClick = { activity.startActivity(Intent(activity, TeacherSettingsActivity::class.java)) }, modifier = Modifier.padding(top = 10.dp)) { Text("配置设备网关连接") }
+                    }) { Text(stringResource(R.string.teacher_configure_screenshot)) }
+                    Button(onClick = { activity.startActivity(Intent(activity, TeacherSettingsActivity::class.java)) }, modifier = Modifier.padding(top = 10.dp)) { Text(stringResource(R.string.kiosk_configure_gateway)) }
                 }
             }
         }
         item {
-            Text("学习时间", fontSize = 21.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.kiosk_study_schedule_title), fontSize = 21.sp, fontWeight = FontWeight.Medium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SmallTimeField(startHour, { startHour = it.filter(Char::isDigit).take(2) }, "时")
+                SmallTimeField(startHour, { startHour = it.filter(Char::isDigit).take(2) }, stringResource(R.string.time_hour))
                 Text(":")
-                SmallTimeField(startMinute, { startMinute = it.filter(Char::isDigit).take(2) }, "分")
-                Text("至")
-                SmallTimeField(endHour, { endHour = it.filter(Char::isDigit).take(2) }, "时")
+                SmallTimeField(startMinute, { startMinute = it.filter(Char::isDigit).take(2) }, stringResource(R.string.time_minute))
+                Text(stringResource(R.string.time_to))
+                SmallTimeField(endHour, { endHour = it.filter(Char::isDigit).take(2) }, stringResource(R.string.time_hour))
                 Text(":")
-                SmallTimeField(endMinute, { endMinute = it.filter(Char::isDigit).take(2) }, "分")
+                SmallTimeField(endMinute, { endMinute = it.filter(Char::isDigit).take(2) }, stringResource(R.string.time_minute))
                 Button(onClick = {
                     val start = (startHour.toIntOrNull() ?: -1) * 60 + (startMinute.toIntOrNull() ?: -1)
                     val end = (endHour.toIntOrNull() ?: -1) * 60 + (endMinute.toIntOrNull() ?: -1)
-                    runCatching { policy.saveSchedule(start, end, activity); message = "时间已保存并立即生效" }.onFailure { message = "时间格式不正确" }
-                }) { Icon(Icons.Outlined.Save, null); Spacer(Modifier.size(7.dp)); Text("保存") }
+                    runCatching { policy.saveSchedule(start, end, activity); message = activity.getString(R.string.kiosk_schedule_saved) }.onFailure { message = activity.getString(R.string.kiosk_schedule_invalid) }
+                }) { Icon(Icons.Outlined.Save, null); Spacer(Modifier.size(7.dp)); Text(stringResource(R.string.save)) }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarm.canScheduleExactAlarms()) {
-                OutlinedButton(onClick = { activity.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)) }, modifier = Modifier.padding(top = 8.dp)) { Icon(Icons.Outlined.Alarm, null); Spacer(Modifier.size(7.dp)); Text("允许精确闹钟") }
+                OutlinedButton(onClick = { activity.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)) }, modifier = Modifier.padding(top = 8.dp)) { Icon(Icons.Outlined.Alarm, null); Spacer(Modifier.size(7.dp)); Text(stringResource(R.string.kiosk_allow_exact_alarm)) }
             }
         }
         item {
             Card(shape = RoundedCornerShape(20.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("学习时间允许的应用", fontSize = 21.sp, fontWeight = FontWeight.Medium)
-                    Text("点击选择学习时间可以打开的应用。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.kiosk_allowed_apps_title), fontSize = 21.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.kiosk_allowed_apps_desc), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(onClick = { showAppSelection = true }) {
                         Icon(Icons.Outlined.Apps, null)
                         Spacer(Modifier.size(7.dp))
-                        Text("选择应用")
+                        Text(stringResource(R.string.kiosk_select_apps))
                     }
                 }
             }
@@ -430,10 +439,10 @@ private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
         if (!policy.hasUsageAccess()) item {
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3CE))) {
                 Column(Modifier.padding(18.dp)) {
-                    Text("开启“使用情况访问”后，学习时间才能拦截被绕过的未勾选应用。", fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.kiosk_usage_access_hint), fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(8.dp))
-                    Button(onClick = { activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) { Text("去开启使用情况访问") }
-                    Text("也可以使用电脑执行：adb shell appops set com.homeworkbuddy android:get_usage_stats allow", fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                    Button(onClick = { activity.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) { Text(stringResource(R.string.kiosk_open_usage_access)) }
+                    Text(stringResource(R.string.kiosk_usage_access_adb), fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
                 }
             }
         }
@@ -448,13 +457,13 @@ private fun PreviewRequirementsSettings(activity: KioskSettingsActivity) {
     var draft by remember { mutableStateOf(saved) }
     Card {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("预习要求", style = MaterialTheme.typography.titleLarge)
-            Text("未设置时使用默认预习要求，可修改后保存。提交预习作业时会自动写入 Trello；清空后保存可停止同步要求。")
+            Text(stringResource(R.string.preview_req_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.preview_req_desc))
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text("预习要求") },
+                label = { Text(stringResource(R.string.preview_req_title)) },
                 minLines = 2,
                 maxLines = 5,
             )
@@ -462,7 +471,7 @@ private fun PreviewRequirementsSettings(activity: KioskSettingsActivity) {
                 store.save(draft)
                 saved = store.read().orEmpty()
                 draft = saved
-            }) { Text("保存到本机") }
+            }) { Text(stringResource(R.string.save_to_device)) }
         }
     }
 }
@@ -474,10 +483,10 @@ private fun StudyAppSelectionDialog(policy: KioskPolicy, onDismiss: () -> Unit) 
     var approved by remember(policy) { mutableStateOf(policy.studyPackages) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("选择学习时间允许的应用") },
+        title = { Text(stringResource(R.string.kiosk_select_apps_dialog_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("勾选后立即生效。作业小伙伴和 Chrome 始终允许；Chrome 仅可访问 cyeam.com、trello.com、pgyer.com 及其所有子域名，其他浏览器在学习时间不可用。", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.kiosk_select_apps_dialog_desc), style = MaterialTheme.typography.bodySmall)
                 LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp)) {
                     items(apps, key = { it.packageName }) { app ->
                         val isOtherBrowser = app.packageName in nonLearningBrowsers
@@ -489,14 +498,14 @@ private fun StudyAppSelectionDialog(policy: KioskPolicy, onDismiss: () -> Unit) 
                             Column {
                                 Text(app.label, fontWeight = FontWeight.Medium)
                                 Text(app.packageName, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (isOtherBrowser) Text("浏览器仅支持 Chrome，学习时间不可用", fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
+                                if (isOtherBrowser) Text(stringResource(R.string.kiosk_browser_chrome_only), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("完成") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } },
     )
 }
 
@@ -506,6 +515,9 @@ private fun SmallTimeField(value: String, onValueChange: (String) -> Unit, label
 }
 
 class ChildLauncherActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -555,38 +567,38 @@ private fun ChildLauncher(activity: ChildLauncherActivity) {
                     },
                     modifier = Modifier.size(58.dp),
                     colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回作业", modifier = Modifier.size(32.dp)) }
+                ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back_to_homework), modifier = Modifier.size(32.dp)) }
                 Spacer(Modifier.size(16.dp))
-                Text("学习应用", fontSize = 32.sp, fontWeight = FontWeight.Medium, modifier = Modifier.combinedClickable(onClick = {}, onLongClick = {
+                Text(stringResource(R.string.tool_study_apps), fontSize = 32.sp, fontWeight = FontWeight.Medium, modifier = Modifier.combinedClickable(onClick = {}, onLongClick = {
                     activity.startActivity(Intent(activity, KioskSettingsActivity::class.java))
                 }))
             }
-            Text("学习模式下只可打开这里的应用 · 长按标题进入家长设置", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.launcher_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(
                 modifier = Modifier.padding(top = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("媒体音量 ${policy.studyVolumePercent(volume)}%", fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.launcher_media_volume, policy.studyVolumePercent(volume)), fontWeight = FontWeight.Medium)
                 OutlinedButton(
                     enabled = volume > minimumVolume,
                     onClick = { volume = policy.setStudyVolume(volume - 1) },
-                ) { Text("降低") }
+                ) { Text(stringResource(R.string.volume_down)) }
                 Button(
                     enabled = volume < maximumVolume,
                     onClick = { volume = policy.setStudyVolume(volume + 1) },
-                ) { Text("提高") }
-                Text("最低 ${policy.studyVolumePercent(minimumVolume)}%", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                ) { Text(stringResource(R.string.volume_up)) }
+                Text(stringResource(R.string.launcher_min_volume, policy.studyVolumePercent(minimumVolume)), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(22.dp))
             LazyVerticalGrid(columns = GridCells.Adaptive(180.dp), modifier = Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 item(key = "homework") {
-                    LauncherCard("作业小伙伴", icon = { Icon(Icons.AutoMirrored.Outlined.MenuBook, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary) }) {
+                    LauncherCard(stringResource(R.string.app_name), icon = { Icon(Icons.AutoMirrored.Outlined.MenuBook, null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary) }) {
                         activity.startActivity(Intent(activity, MainActivity::class.java))
                     }
                 }
                 item(key = "cyeam-24") {
-                    LauncherCard("24 点", icon = {
+                    LauncherCard(stringResource(R.string.tool_game_24), icon = {
                         Image(
                             painterResource(R.drawable.cyeam_game_24),
                             null,
@@ -598,7 +610,7 @@ private fun ChildLauncher(activity: ChildLauncherActivity) {
                     }
                 }
                 item(key = "cyeam-sudoku") {
-                    LauncherCard("数独", icon = {
+                    LauncherCard(stringResource(R.string.tool_sudoku), icon = {
                         Image(
                             painterResource(R.drawable.cyeam_game_sudoku),
                             null,
@@ -610,14 +622,14 @@ private fun ChildLauncher(activity: ChildLauncherActivity) {
                     }
                 }
                 item(key = "cyeam-arithmetic") {
-                    LauncherCard("口算", icon = {
+                    LauncherCard(stringResource(R.string.tool_arithmetic), icon = {
                         Icon(Icons.Outlined.Calculate, null, modifier = Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
                     }) {
                         activity.startActivity(GameActivity.intent(activity, GameActivity.ARITHMETIC_URL))
                     }
                 }
                 item(key = "cyeam-english-reading") {
-                    LauncherCard("英语跟读", icon = {
+                    LauncherCard(stringResource(R.string.tool_english_reading), icon = {
                         Icon(Icons.Outlined.RecordVoiceOver, null, modifier = Modifier.size(52.dp), tint = MaterialTheme.colorScheme.primary)
                     }) {
                         activity.startActivity(GameActivity.intent(activity, GameActivity.ENGLISH_READING_URL))

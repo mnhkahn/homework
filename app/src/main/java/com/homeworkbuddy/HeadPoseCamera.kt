@@ -47,7 +47,7 @@ internal class HeadPoseCamera(
             if (stopping) return
             if (SystemClock.elapsedRealtime() - lastFrameAt > 2_000) {
                 filtered = null
-                publishState(HeadPoseState("等待相机画面"))
+                publishState(HeadPoseState(context.getString(R.string.pose_camera_waiting)))
             }
             handler.postDelayed(this, 1_000)
         }
@@ -66,13 +66,13 @@ internal class HeadPoseCamera(
                 val manager = context.getSystemService(CameraManager::class.java)
                 val id = manager.cameraIdList.firstOrNull {
                     manager.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_FRONT
-                } ?: error("未找到前置相机")
+                } ?: error(context.getString(R.string.pose_camera_no_front))
                 val characteristics = manager.getCameraCharacteristics(id)
                 val sizes = characteristics.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-                    ?.getOutputSizes(ImageFormat.YUV_420_888) ?: error("相机不支持人脸检测画面")
+                    ?.getOutputSizes(ImageFormat.YUV_420_888) ?: error(context.getString(R.string.pose_camera_no_face_format))
                 val size = sizes.filter { it.width >= 640 && it.height >= 480 }
                     .minByOrNull { it.width * it.height } ?: sizes.minByOrNull { abs(it.width * it.height - 640 * 480) }
-                    ?: error("相机没有可用分辨率")
+                    ?: error(context.getString(R.string.pose_camera_no_resolution))
                 val degrees = when (displayRotation) {
                     Surface.ROTATION_90 -> 90
                     Surface.ROTATION_180 -> 180
@@ -105,7 +105,7 @@ internal class HeadPoseCamera(
                                 }
                                 override fun onConfigureFailed(value: CameraCaptureSession) {
                                     value.close()
-                                    fail(IllegalStateException("相机初始化失败"))
+                                    fail(IllegalStateException(context.getString(R.string.pose_camera_init_failed)))
                                 }
                             }, handler)
                         } catch (error: Exception) { fail(error) }
@@ -113,12 +113,12 @@ internal class HeadPoseCamera(
                     override fun onDisconnected(device: CameraDevice) {
                         opening = false
                         camera = device
-                        fail(IllegalStateException("相机已被其他功能使用，请重试"))
+                        fail(IllegalStateException(context.getString(R.string.pose_camera_in_use)))
                     }
                     override fun onError(device: CameraDevice, error: Int) {
                         opening = false
                         camera = device
-                        fail(IllegalStateException("相机暂不可用（$error），请重试"))
+                        fail(IllegalStateException(context.getString(R.string.pose_camera_unavailable, error)))
                     }
                     override fun onClosed(device: CameraDevice) {
                         camera = null
@@ -144,7 +144,7 @@ internal class HeadPoseCamera(
                 val faces = Tasks.await(checkNotNull(detector).process(InputImage.fromMediaImage(image, rotation)))
                 if (faces.size != 1) {
                     filtered = null
-                    publishState(HeadPoseState(if (faces.isEmpty()) "未检测到人脸" else "检测到多人，请保持单人在画面内"))
+                    publishState(HeadPoseState(context.getString(if (faces.isEmpty()) R.string.pose_camera_no_face else R.string.pose_camera_multiple_faces)))
                     return
                 }
                 val face = faces.single()
@@ -163,7 +163,7 @@ internal class HeadPoseCamera(
                     calibrationKey,
                 )
                 filtered = reading
-                publishState(HeadPoseState("本地检测中", reading))
+                publishState(HeadPoseState(context.getString(R.string.pose_camera_detecting), reading))
             } catch (error: Exception) { fail(error) }
         }
     }
@@ -180,7 +180,7 @@ internal class HeadPoseCamera(
 
     private fun fail(error: Exception) {
         Log.w("HeadPose", "Detection unavailable", error)
-        publishState(HeadPoseState(error.message ?: "检测失败，请关闭后重试"))
+        publishState(HeadPoseState(error.message ?: context.getString(R.string.pose_camera_failed)))
         closeOnWorker()
     }
 

@@ -1,5 +1,6 @@
 package com.homeworkbuddy
 
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -21,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -33,6 +35,10 @@ import androidx.compose.ui.unit.sp
  * HyperOS tablet window menu.
  */
 class StudyBlockActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setShowWhenLocked(true)
@@ -80,10 +86,10 @@ private fun StudyBlockScreen(activity: StudyBlockActivity, blockedPackage: Strin
         ) {
             Text("🔒", fontSize = 72.sp)
             Spacer(Modifier.height(18.dp))
-            Text("现在是学习时间", fontSize = 32.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.study_block_title), fontSize = 32.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
             Text(
-                if (label != null) "「$label」没有加入学习白名单，先完成作业吧。" else "这个应用没有加入学习白名单，先完成作业吧。",
+                if (label != null) stringResource(R.string.study_block_app_blocked, label) else stringResource(R.string.study_block_generic_blocked),
                 fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -94,7 +100,7 @@ private fun StudyBlockScreen(activity: StudyBlockActivity, blockedPackage: Strin
                     Intent(activity, MainActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 )
-            }) { Text("返回作业", fontSize = 20.sp) }
+            }) { Text(stringResource(R.string.back_to_homework), fontSize = 20.sp) }
         }
     }
 }

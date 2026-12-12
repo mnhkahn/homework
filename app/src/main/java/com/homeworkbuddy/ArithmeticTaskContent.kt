@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -26,18 +27,18 @@ fun ArithmeticTaskContent(modifier: Modifier, task: HomeworkTask, elapsedSeconds
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
             HomeworkTaskTitle(task, modifier = Modifier.weight(1f), fontSize = 22.sp, fontWeight = FontWeight.Medium)
-            Text("截止 ${task.deadline.format(DateTimeFormatter.ofPattern("HH:mm"))}", fontSize = 18.sp, fontWeight = FontWeight.Bold,
+            Text(stringResource(R.string.deadline_time_format, task.deadline.format(DateTimeFormatter.ofPattern("HH:mm"))), fontSize = 18.sp, fontWeight = FontWeight.Bold,
                 color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (task.subject != "作业") Text(task.subject, fontSize = 13.sp)
-            Text(if (overdue) "已超期" else "正在完成", fontSize = 13.sp,
+            Text(stringResource(if (overdue) R.string.status_overdue else R.string.status_in_progress), fontSize = 13.sp,
                 color = if (overdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("已用时 %02d:%02d".format(elapsedSeconds.coerceAtLeast(0) / 60, elapsedSeconds.coerceAtLeast(0) % 60), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.elapsed_time_format, "%02d:%02d".format(elapsedSeconds.coerceAtLeast(0) / 60, elapsedSeconds.coerceAtLeast(0) % 60)), fontSize = 18.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(6.dp))
         if (questions.isEmpty()) {
-            Text("暂无口算题目，请在 Trello 描述的“作业内容”下每行填写一道题。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.arithmetic_no_questions), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             ArithmeticQuestionGrid(questions, Modifier.fillMaxWidth().weight(1f))
         }
@@ -62,7 +63,7 @@ private fun ArithmeticQuestionGrid(questions: List<String>, modifier: Modifier) 
         val gap = with(density) { 10.dp.roundToPx() }
         val plan = arithmeticGridPlan(questions.size, constraints.maxWidth, constraints.maxHeight, gap, sizes)
         Column(Modifier.fillMaxSize()) {
-            if (!plan.fits) Text("共 ${questions.size} 题 · 上下滑动查看", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (!plan.fits) Text(stringResource(R.string.arithmetic_scroll_hint, questions.size), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyVerticalGrid(
                 columns = GridCells.Fixed(plan.columns),
                 modifier = Modifier.fillMaxWidth().weight(1f),

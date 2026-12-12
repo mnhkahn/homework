@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -36,6 +37,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 
 class VocabularyActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val words = intent.getStringArrayListExtra(EXTRA_WORDS).orEmpty()
@@ -115,7 +120,7 @@ private fun VocabularyScreen(
     var sample by remember { mutableStateOf<Pair<VocabularyEntry, Float>?>(null) }
     var sampleError by remember { mutableStateOf(false) }
     val practicing = queue.isNotEmpty()
-    val practiceLabel = if (readAlong) "跟读" else "听写"
+    val practiceLabel = stringResource(if (readAlong) R.string.vocab_mode_read_along else R.string.vocab_mode_dictation)
 
     fun exit() {
         if (practicing) confirmExit = true else onExit()
@@ -166,9 +171,9 @@ private fun VocabularyScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconButton(onClick = ::exit) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回作业") }
+                IconButton(onClick = ::exit) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back_to_homework)) }
                 Text(
-                    if (readAlong) "读单词" else if (practicing) "单词听写" else "英语背单词",
+                    stringResource(if (readAlong) R.string.vocab_title_read_words else if (practicing) R.string.vocab_title_dictation else R.string.vocab_title_memorize),
                     style = MaterialTheme.typography.headlineMedium,
                 )
             }
@@ -185,16 +190,16 @@ private fun VocabularyScreen(
                     }
                 }
                 Text(
-                    when {
-                        loading -> "正在加载词卡…"
-                        playbackError -> "发音播放失败，请重试。"
-                        readAlong && played && lastWord -> "跟读完最后一个单词后，进入课文阅读。"
-                        readAlong && played -> "跟读后点「下一个」。"
-                        readAlong -> "听示范发音，然后跟读。"
-                        played && lastWord -> "听写完成，正在打开拍照…"
-                        played -> "写完后点「下一个」。"
-                        else -> "正在播放，请听写。"
-                    },
+                    stringResource(when {
+                        loading -> R.string.vocab_loading_cards
+                        playbackError -> R.string.vocab_playback_error
+                        readAlong && played && lastWord -> R.string.vocab_read_along_last_done
+                        readAlong && played -> R.string.vocab_read_along_next_hint
+                        readAlong -> R.string.vocab_read_along_listen
+                        played && lastWord -> R.string.vocab_dictation_done_camera
+                        played -> R.string.vocab_dictation_next_hint
+                        else -> R.string.vocab_dictation_playing
+                    }),
                 )
                 if (played && (readAlong || !lastWord) || playbackError) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -202,29 +207,29 @@ private fun VocabularyScreen(
                             played = false
                             playbackError = false
                             playAttempt++
-                        }) { Text(if (playbackError) "重试播放" else "再听一遍") }
+                        }) { Text(stringResource(if (playbackError) R.string.vocab_retry_play else R.string.vocab_listen_again)) }
                         if (readAlong && lastWord) {
-                            Button(onClick = onComplete) { Text("进入阅读") }
+                            Button(onClick = onComplete) { Text(stringResource(R.string.vocab_enter_reading)) }
                         } else if (played || readAlong) {
                             Button(onClick = {
                                 played = false
                                 position++
-                            }) { Text("下一个（${position + 2}/${queue.size}）") }
+                            }) { Text(stringResource(R.string.vocab_next_format, position + 2, queue.size)) }
                         }
                     }
                 }
             } else {
-                Text(if (loading) "正在加载词卡…" else "共 ${words.size} 个单词")
+                Text(if (loading) stringResource(R.string.vocab_loading_cards) else stringResource(R.string.vocab_total_words, words.size))
                 val ready = !loading && entries.isNotEmpty() && sample == null
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(enabled = ready, onClick = { start(entries.indices.toList().toIntArray()) }) { Text("${practiceLabel}全部") }
-                    FilledTonalButton(enabled = ready, onClick = { setup = WordPracticeSetup.SELECTED }) { Text("${practiceLabel}选中的") }
-                    FilledTonalButton(enabled = ready, onClick = { setup = WordPracticeSetup.RANDOM }) { Text("随机$practiceLabel") }
+                    Button(enabled = ready, onClick = { start(entries.indices.toList().toIntArray()) }) { Text(stringResource(R.string.vocab_practice_all, practiceLabel)) }
+                    FilledTonalButton(enabled = ready, onClick = { setup = WordPracticeSetup.SELECTED }) { Text(stringResource(R.string.vocab_practice_selected, practiceLabel)) }
+                    FilledTonalButton(enabled = ready, onClick = { setup = WordPracticeSetup.RANDOM }) { Text(stringResource(R.string.vocab_practice_random, practiceLabel)) }
                 }
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                if (sampleError) Text("发音播放失败，请重试。", color = MaterialTheme.colorScheme.error)
+                if (sampleError) Text(stringResource(R.string.vocab_playback_error), color = MaterialTheme.colorScheme.error)
                 if (!loading && entries.any { !it.hasMeanings }) {
-                    OutlinedButton(enabled = sample == null, onClick = { loadAttempt++ }) { Text("重新查询缺失释义") }
+                    OutlinedButton(enabled = sample == null, onClick = { loadAttempt++ }) { Text(stringResource(R.string.vocab_retry_missing_meanings)) }
                 }
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(if (LocalConfiguration.current.screenWidthDp >= 720) 2 else 1),
@@ -248,10 +253,10 @@ private fun VocabularyScreen(
     if (confirmExit) {
         AlertDialog(
             onDismissRequest = { confirmExit = false },
-            title = { Text("退出$practiceLabel？") },
-            text = { Text("这次${practiceLabel}进度将丢失。") },
-            confirmButton = { TextButton(onClick = onExit) { Text("退出") } },
-            dismissButton = { TextButton(onClick = { confirmExit = false }) { Text("继续$practiceLabel") } },
+            title = { Text(stringResource(R.string.vocab_exit_title, practiceLabel)) },
+            text = { Text(stringResource(R.string.vocab_exit_message, practiceLabel)) },
+            confirmButton = { TextButton(onClick = onExit) { Text(stringResource(R.string.exit)) } },
+            dismissButton = { TextButton(onClick = { confirmExit = false }) { Text(stringResource(R.string.vocab_continue_practice, practiceLabel)) } },
         )
     }
 }
@@ -273,12 +278,12 @@ private fun VocabularyCard(entry: VocabularyEntry, canPlay: Boolean, onPlay: (Fl
                 })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(enabled = canPlay, onClick = { onPlay(1f) }) { Text("播放") }
+                FilledTonalButton(enabled = canPlay, onClick = { onPlay(1f) }) { Text(stringResource(R.string.play)) }
                 OutlinedButton(enabled = canPlay, onClick = { onPlay(0.75f) }) { Text("0.75×") }
             }
-            if (!entry.hasMeanings) Text("暂时无法获取释义")
+            if (!entry.hasMeanings) Text(stringResource(R.string.vocab_no_meanings))
             if (entry.definitions.isNotEmpty()) {
-                Text("英文释义", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.vocab_english_definitions), style = MaterialTheme.typography.labelMedium)
                 entry.definitions.forEach { Text(it) }
             }
         }
@@ -299,14 +304,14 @@ private fun WordPracticeSetupDialog(
     val randomCount = count.toIntOrNull()?.takeIf { it in 1..entries.size }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isRandom) "随机$practiceLabel" else "选择要${practiceLabel}的单词") },
+        title = { Text(stringResource(if (isRandom) R.string.vocab_practice_random else R.string.vocab_select_words_title, practiceLabel)) },
         text = {
             if (isRandom) {
                 OutlinedTextField(
                     value = count,
                     onValueChange = { count = it },
                     singleLine = true,
-                    label = { Text("${practiceLabel}数量（1–${entries.size}）") },
+                    label = { Text(stringResource(R.string.vocab_random_count_label, practiceLabel, entries.size)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     isError = randomCount == null,
                 )
@@ -337,8 +342,8 @@ private fun WordPracticeSetupDialog(
                     else selected.sorted()
                     onStart(indices.toIntArray())
                 },
-            ) { Text("开始$practiceLabel") }
+            ) { Text(stringResource(R.string.vocab_start_practice, practiceLabel)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

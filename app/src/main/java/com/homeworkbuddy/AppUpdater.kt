@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
@@ -41,7 +42,7 @@ fun AppUpdateActions(activity: Activity) {
             installer.launch(intent)
         }.onFailure {
             policy.revokeAppUpdateScreen()
-            installError = it.message ?: "无法打开系统安装器，请稍后重试"
+            installError = it.message ?: activity.getString(R.string.update_open_installer_failed)
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -63,18 +64,18 @@ fun AppUpdateActions(activity: Activity) {
                     permission.launch(intent)
                 }.onFailure {
                     policy.revokeAppUpdateScreen()
-                    installError = it.message ?: "无法打开安装权限设置，请稍后重试"
+                    installError = it.message ?: activity.getString(R.string.update_open_perm_failed)
                 }
             }
         },
     ) {
-        Text(when (state.stage) {
-            UpdateStage.CHECKING -> "正在检查…"
-            UpdateStage.DOWNLOADING -> "正在下载…"
-            UpdateStage.READY -> "安装更新"
-            UpdateStage.FAILED -> "重试更新"
-            UpdateStage.IDLE -> "版本更新"
-        })
+        Text(stringResource(when (state.stage) {
+            UpdateStage.CHECKING -> R.string.update_checking
+            UpdateStage.DOWNLOADING -> R.string.update_downloading
+            UpdateStage.READY -> R.string.update_install
+            UpdateStage.FAILED -> R.string.update_retry
+            UpdateStage.IDLE -> R.string.update_check
+        }))
     }
     if (state.stage == UpdateStage.DOWNLOADING) {
         LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())

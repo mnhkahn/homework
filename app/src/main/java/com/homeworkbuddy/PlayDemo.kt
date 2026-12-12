@@ -6,19 +6,19 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-internal class PlayDemo(context: Context) {
+internal class PlayDemo(private val context: Context) {
     private val prefs = context.getSharedPreferences("play_demo", Context.MODE_PRIVATE)
 
     fun tasks(today: LocalDate = LocalDate.now()): List<HomeworkTask> = listOf(
         HomeworkTask(
-            id = "demo-$today-arithmetic", subject = "数学", title = "口算练习",
+            id = "demo-$today-arithmetic", subject = context.getString(R.string.subject_math), title = context.getString(R.string.demo_arithmetic_title),
             estimatedMinutes = 5, deadline = LocalTime.of(20, 0), dueDate = today,
             type = HomeworkTaskType.ARITHMETIC, task = "26 + 17 = ___\n54 − 28 = ___\n38 + 25 = ___",
         ),
         HomeworkTask(
-            id = "demo-$today-writing", subject = "语文", title = "写一句观察日记",
+            id = "demo-$today-writing", subject = context.getString(R.string.subject_chinese), title = context.getString(R.string.demo_writing_title),
             estimatedMinutes = 10, deadline = LocalTime.of(20, 30), dueDate = today,
-            description = "观察家中的一件物品，用一句话写下它的颜色和形状。可以提交文字、照片或录音。",
+            description = context.getString(R.string.demo_writing_desc),
         ),
     ).map { task ->
         val completedAt = prefs.getLong(task.id, 0L)
@@ -42,7 +42,7 @@ internal class PlayDemo(context: Context) {
     fun complete(taskId: String) {
         require(taskId.startsWith("demo-"))
         if (prefs.contains(taskId)) return
-        check(prefs.edit().putLong(taskId, Instant.now().epochSecond).commit()) { "示例进度保存失败" }
+        check(prefs.edit().putLong(taskId, Instant.now().epochSecond).commit()) { context.getString(R.string.demo_save_failed) }
     }
 
     companion object {

@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -34,7 +35,7 @@ fun PdfAttachmentButtons(task: HomeworkTask) {
     var selected by remember(task.id) { mutableStateOf<HomeworkAttachment?>(null) }
     attachments.forEach { attachment ->
         FilledTonalButton(onClick = { selected = attachment }) {
-            Text(if (attachments.size == 1) "预览 PDF" else "预览 PDF · ${attachment.name}")
+            Text(if (attachments.size == 1) stringResource(R.string.pdf_preview) else stringResource(R.string.pdf_preview_named, attachment.name))
         }
     }
     selected?.let { attachment ->
@@ -71,7 +72,7 @@ private fun PdfAttachmentViewer(attachment: HomeworkAttachment, onDismiss: () ->
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            error = failure.message ?: "PDF 下载失败，请重试"
+            error = failure.message ?: context.getString(R.string.pdf_download_failed)
         } finally {
             withContext(NonCancellable + Dispatchers.IO) { temporary.delete() }
         }
@@ -84,7 +85,7 @@ private fun PdfAttachmentViewer(attachment: HomeworkAttachment, onDismiss: () ->
                 ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
                     PdfRenderer(descriptor).use { renderer ->
                         val count = renderer.pageCount
-                        check(count > 0) { "PDF 没有可显示的页面" }
+                        check(count > 0) { context.getString(R.string.pdf_no_pages) }
                         renderer.openPage(page).use { pdfPage ->
                             // Bound memory even for unusually large PDF page dimensions.
                             val ratio = 2000f / maxOf(pdfPage.width, pdfPage.height)
@@ -105,25 +106,25 @@ private fun PdfAttachmentViewer(attachment: HomeworkAttachment, onDismiss: () ->
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            error = "无法预览 PDF，请确认文件完整且未加密"
+            error = context.getString(R.string.pdf_preview_failed)
         }
     }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize().padding(16.dp)) {
             Column(Modifier.fillMaxSize().padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(attachment.name.ifBlank { "PDF 附件" }, Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text("关闭") }
+                    Text(attachment.name.ifBlank { stringResource(R.string.pdf_attachment_default) }, Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
                     if (error != null) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(error.orEmpty())
-                            TextButton(onClick = { retry++ }) { Text("重试") }
+                            TextButton(onClick = { retry++ }) { Text(stringResource(R.string.retry)) }
                         }
                     } else {
                         bitmap?.let { image ->
-                            Image(image.asImageBitmap(), "PDF 第 ${page + 1} 页，可双指缩放",
+                            Image(image.asImageBitmap(), stringResource(R.string.pdf_page_desc, page + 1),
                                 Modifier.fillMaxSize().transformable(transform).graphicsLayer {
                                     scaleX = scale
                                     scaleY = scale
@@ -134,9 +135,9 @@ private fun PdfAttachmentViewer(attachment: HomeworkAttachment, onDismiss: () ->
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { page-- }, enabled = page > 0 && bitmap != null && error == null) { Text("上一页") }
-                    Text(if (pageCount > 0) "${page + 1} / $pageCount" else "加载中")
-                    TextButton(onClick = { page++ }, enabled = page + 1 < pageCount && bitmap != null && error == null) { Text("下一页") }
+                    TextButton(onClick = { page-- }, enabled = page > 0 && bitmap != null && error == null) { Text(stringResource(R.string.previous_page)) }
+                    Text(if (pageCount > 0) "${page + 1} / $pageCount" else stringResource(R.string.loading))
+                    TextButton(onClick = { page++ }, enabled = page + 1 < pageCount && bitmap != null && error == null) { Text(stringResource(R.string.next_page)) }
                 }
             }
         }

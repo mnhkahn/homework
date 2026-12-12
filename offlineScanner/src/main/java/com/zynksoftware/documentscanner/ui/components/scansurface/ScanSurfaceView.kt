@@ -311,7 +311,7 @@ internal class ScanSurfaceView : FrameLayout {
                         listener.scanSurfaceHideProgress()
                         isCapturing = false
                         Log.e(TAG, "Unable to process captured image", e)
-                        Toast.makeText(context, "无法处理照片，请重试", Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, R.string.zdc_photo_process_retry, Toast.LENGTH_LONG).show()
                     }
                     postDelayed({ isCapturing = false }, TIME_POST_PICTURE)
                     Log.d(TAG, "ZDCtakePicture ends ${System.currentTimeMillis()}")

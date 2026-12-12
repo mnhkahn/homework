@@ -1,8 +1,13 @@
 package com.homeworkbuddy
 
+import androidx.annotation.StringRes
+
 /** Subject is a title decoration, independent of the assignment's interaction mode. */
-internal enum class HomeworkSubject(val label: String) {
-    CHINESE("语文"), MATH("数学"), ENGLISH("英语"), SPORTS("体育");
+internal enum class HomeworkSubject(val label: String, @StringRes val labelRes: Int) {
+    CHINESE("语文", R.string.subject_chinese),
+    MATH("数学", R.string.subject_math),
+    ENGLISH("英语", R.string.subject_english),
+    SPORTS("体育", R.string.subject_sports);
 
     companion object {
         private val explicitSubject = Regex("语文|数学|英语|体育")

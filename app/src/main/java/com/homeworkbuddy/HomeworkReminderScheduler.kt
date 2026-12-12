@@ -37,8 +37,8 @@ object HomeworkReminderScheduler {
 
         val pending = (due + newlyOverdue).distinctBy { Triple(it.taskId, it.kind, it.atMillis) }
         val notified = if (pending.isEmpty()) true else {
-            val message = pending.joinToString("；") { event ->
-                if (event in newlyOverdue) "《${event.title}》已经超时，请尽快完成" else event.message
+            val message = pending.joinToString(context.getString(R.string.list_separator_semicolon)) { event ->
+                if (event in newlyOverdue) context.getString(R.string.reminder_overdue_format, event.title) else event.localizedMessage(context)
             }
             val sent = HomeworkReminderReceiver.showStatus(context, message, audible = true)
             if (sent) {
@@ -95,7 +95,7 @@ object HomeworkReminderScheduler {
         val (due, remaining) = events.partition { it.atMillis <= now && (!effortOnly || it.isEffortReminder) }
         if (due.isEmpty()) { scheduleNext(context); return }
         save(context, remaining + due.mapNotNull { it.nextOvertimeReminder(now) })
-        val message = due.joinToString("；") { it.message }
+        val message = due.joinToString(context.getString(R.string.list_separator_semicolon)) { it.localizedMessage(context) }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(LAST_MESSAGE, message).apply()
         scheduleNext(context)
         HomeworkReminderReceiver.showStatus(context, message, audible = true)
@@ -105,10 +105,10 @@ object HomeworkReminderScheduler {
         val next = load(context).firstOrNull { it.atMillis > System.currentTimeMillis() }
         if (next != null) {
             val time = java.time.Instant.ofEpochMilli(next.atMillis).atZone(java.time.ZoneId.systemDefault())
-                .format(java.time.format.DateTimeFormatter.ofPattern("M月d日 HH:mm"))
-            return "下次提醒 $time · ${next.message}"
+                .format(java.time.format.DateTimeFormatter.ofPattern(context.getString(R.string.date_format_month_day_time), AppLocaleManager.getEffectiveLocale(context)))
+            return context.getString(R.string.reminder_next_format, time, next.localizedMessage(context))
         }
-        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(LAST_MESSAGE, null) ?: "当前没有待提醒的作业"
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(LAST_MESSAGE, null) ?: context.getString(R.string.reminder_none)
     }
 
     private fun scheduleNext(context: Context) {

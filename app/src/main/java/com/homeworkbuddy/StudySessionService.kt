@@ -18,6 +18,10 @@ import androidx.core.content.ContextCompat
  * reliable on modern Android, unlike a manifest-only implicit receiver.
  */
 class StudySessionService : Service() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private var lastBlockedPackage: String? = null
     private var lastBlockedAt = 0L

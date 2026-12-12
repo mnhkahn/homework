@@ -10,16 +10,16 @@ private const val CAPTURE_STATUS_TTL_MS = 15 * 60 * 1_000L
 enum class CaptureKind { PHOTO, VIDEO, STREAM }
 
 data class CaptureStatus(val kind: CaptureKind, val active: Boolean, val atMillis: Long) {
-    fun label(): String {
+    fun label(context: Context): String {
         if (active) return when (kind) {
-            CaptureKind.PHOTO -> "正在拍照"
-            CaptureKind.VIDEO, CaptureKind.STREAM -> "录制中"
+            CaptureKind.PHOTO -> context.getString(R.string.capture_status_taking_photo)
+            CaptureKind.VIDEO, CaptureKind.STREAM -> context.getString(R.string.capture_status_recording)
         }
         val time = Instant.ofEpochMilli(atMillis).atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofPattern("HH:mm"))
         return when (kind) {
-            CaptureKind.PHOTO -> "$time 已拍照"
-            CaptureKind.VIDEO, CaptureKind.STREAM -> "$time 已录制"
+            CaptureKind.PHOTO -> context.getString(R.string.capture_status_photo_taken, time)
+            CaptureKind.VIDEO, CaptureKind.STREAM -> context.getString(R.string.capture_status_recorded, time)
         }
     }
 }

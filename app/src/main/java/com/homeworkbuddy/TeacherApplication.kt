@@ -5,6 +5,10 @@ import android.app.NotificationManager
 import android.content.Context
 
 class TeacherApplication : Application() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
         if (BuildConfig.PLAY_DISTRIBUTION) return

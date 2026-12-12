@@ -1,5 +1,7 @@
 package com.homeworkbuddy
 
+import android.content.Context
+
 /** A future planned event; actual start and completion timestamps are separate. */
 internal data class HomeworkReminderEvent(
     val taskId: String,
@@ -18,6 +20,17 @@ internal data class HomeworkReminderEvent(
             if (minutes == 0L) "《$title》已用完预计耗时" else "《$title》已超出预计耗时 ${minutes} 分钟"
         }
         else -> "《$title》到截止时间了"
+    }
+
+    fun localizedMessage(context: Context): String = when (kind) {
+        "start" -> context.getString(R.string.reminder_start_format, title)
+        "effort-warning" -> context.getString(R.string.reminder_effort_warning_format, title)
+        "effort-overtime" -> {
+            val minutes = (atMillis - requireNotNull(overtimeSinceMillis)) / 60_000
+            if (minutes == 0L) context.getString(R.string.reminder_effort_done_format, title)
+            else context.getString(R.string.reminder_effort_overtime_format, title, minutes)
+        }
+        else -> context.getString(R.string.reminder_due_format, title)
     }
 
     fun nextOvertimeReminder(nowMillis: Long): HomeworkReminderEvent? =

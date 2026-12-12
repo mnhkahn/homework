@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -60,11 +61,11 @@ internal fun HomeworkReviewDialog(
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     HomeworkTaskTitle(task, Modifier.weight(1f), fontSize = 22.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    TextButton(onClick = onDismiss) { Text("关闭") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(onClick = { textSize -= 2 }, enabled = textSize > 18) { Text("缩小文字") }
-                    OutlinedButton(onClick = { textSize += 2 }, enabled = textSize < 32) { Text("放大文字") }
+                    OutlinedButton(onClick = { textSize -= 2 }, enabled = textSize > 18) { Text(stringResource(R.string.review_font_smaller)) }
+                    OutlinedButton(onClick = { textSize += 2 }, enabled = textSize < 32) { Text(stringResource(R.string.review_font_larger)) }
                 }
                 task.gradeResult?.let { HomeworkGradeBadge(it) }
                 HomeworkReviewPanel(
@@ -81,9 +82,9 @@ internal fun HomeworkReviewDialog(
                         onClick = onSubmitCorrection,
                         enabled = !submitting && !refreshing,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                    ) { Text("提交改错", fontSize = 20.sp) }
+                    ) { Text(stringResource(R.string.review_submit_correction), fontSize = 20.sp) }
                 } else {
-                    OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("看完了") }
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.review_done_reading)) }
                 }
             }
         }
@@ -103,20 +104,21 @@ private fun HomeworkReviewPanel(
     val api = remember(context) { HomeworkApi(context) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("批改结果", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            TextButton(onClick = onRefresh, enabled = !loading) { Text("刷新批改") }
+            Text(stringResource(R.string.review_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+            TextButton(onClick = onRefresh, enabled = !loading) { Text(stringResource(R.string.review_refresh)) }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (loading) CircularProgressIndicator()
-        if (content != null && content.reviews.isEmpty()) Text("还没有批改结果")
+        if (content != null && content.reviews.isEmpty()) Text(stringResource(R.string.review_empty))
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(content?.reviews.orEmpty(), key = { it.id }) { review ->
                 OutlinedCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val date = runCatching { java.time.OffsetDateTime.parse(review.date).atZoneSameInstant(java.time.ZoneId.of("Asia/Shanghai")).format(java.time.format.DateTimeFormatter.ofPattern("M月d日 HH:mm")) }.getOrDefault(review.date)
-                        Text("${if (review.id == content?.reviews?.firstOrNull()?.id) "最新批改 · " else "历史批改 · "}$date")
-                        review.gradeResult?.let { HomeworkGradeBadge(it, "本次评分") }
-                        review.hasErrors?.let { Text(if (it) "本次批改有错，请查看订正要求" else "本次批改通过") }
+                        val pattern = stringResource(R.string.date_format_month_day_time)
+                        val date = runCatching { java.time.OffsetDateTime.parse(review.date).atZoneSameInstant(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern(pattern, AppLocaleManager.getEffectiveLocale(context))) }.getOrDefault(review.date)
+                        Text(stringResource(if (review.id == content?.reviews?.firstOrNull()?.id) R.string.review_latest_date else R.string.review_history_date, date))
+                        review.gradeResult?.let { HomeworkGradeBadge(it, stringResource(R.string.review_this_grade)) }
+                        review.hasErrors?.let { Text(stringResource(if (it) R.string.review_has_errors else R.string.review_passed)) }
                         if (review.type == "text") {
                             SelectionContainer {
                                 HomeworkLinkedText(
@@ -127,10 +129,10 @@ private fun HomeworkReviewPanel(
                         } else {
                             val attachment = content?.attachments?.get(review.attachmentId)
                             when {
-                                attachment == null -> Text("批改附件已删除或尚未上传，请联系家长重新提交")
+                                attachment == null -> Text(stringResource(R.string.review_attachment_missing))
                                 review.type == "image" && attachment.isReviewImage -> ReviewImage(attachment, api)
                                 review.type == "audio" && attachment.isReviewAudio -> ReviewAudio(attachment, api)
-                                else -> Text("批改附件格式与声明不符，请联系家长检查")
+                                else -> Text(stringResource(R.string.review_attachment_mismatch))
                             }
                         }
                     }
@@ -150,9 +152,9 @@ private fun ReviewImage(attachment: HomeworkAttachment, api: HomeworkApi) {
     var expanded by remember(attachment.url) { mutableStateOf(false) }
     val bitmap by produceState<android.graphics.Bitmap?>(null, attachment.url) { value = api.loadPhoto(attachment.url) }
     bitmap?.let {
-        Image(it.asImageBitmap(), "批改图片，点击放大", Modifier.fillMaxWidth().heightIn(max = 480.dp).clickable { expanded = true }, contentScale = ContentScale.Fit)
+        Image(it.asImageBitmap(), stringResource(R.string.review_image_desc), Modifier.fillMaxWidth().heightIn(max = 480.dp).clickable { expanded = true }, contentScale = ContentScale.Fit)
     }
-    TextButton(onClick = { expanded = true }) { Text("查看批改图片（可缩放）") }
+    TextButton(onClick = { expanded = true }) { Text(stringResource(R.string.review_view_image_zoom)) }
     if (expanded) PhotoViewer(listOf(attachment.url), api) { expanded = false }
 }
 
@@ -179,7 +181,7 @@ private fun ReviewAudio(attachment: HomeworkAttachment, api: HomeworkApi) {
         player.setAudioAttributes(attributes)
         player.setOnCompletionListener { playing = false; manager.abandonAudioFocusRequest(focus) }
         player.setOnErrorListener { _, _, _ ->
-            error = "语音播放失败，请重试"; loading = false; playing = false; prepared = false
+            error = context.getString(R.string.review_audio_play_failed); loading = false; playing = false; prepared = false
             manager.abandonAudioFocusRequest(focus)
             true
         }
@@ -211,8 +213,9 @@ private fun ReviewAudio(attachment: HomeworkAttachment, api: HomeworkApi) {
                     val ready = kotlinx.coroutines.CompletableDeferred<Unit>()
                     player.setOnPreparedListener { ready.complete(Unit) }
                     player.setOnErrorListener { _, _, _ ->
-                        ready.completeExceptionally(IllegalStateException("语音格式不支持或播放失败"))
-                        error = "语音格式不支持或播放失败"; playing = false; prepared = false
+                        val msg = context.getString(R.string.review_audio_unsupported)
+                        ready.completeExceptionally(IllegalStateException(msg))
+                        error = msg; playing = false; prepared = false
                         manager.abandonAudioFocusRequest(focus)
                         true
                     }
@@ -220,16 +223,16 @@ private fun ReviewAudio(attachment: HomeworkAttachment, api: HomeworkApi) {
                     kotlinx.coroutines.withTimeout(15_000) { ready.await() }
                     prepared = true
                 }
-                check(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) { "请返回前台后重试播放" }
-                check(manager.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { "无法取得语音播放焦点" }
+                check(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) { context.getString(R.string.review_audio_foreground_required) }
+                check(manager.requestAudioFocus(focus) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { context.getString(R.string.review_audio_focus_failed) }
                 player.start(); playing = true
             } catch (cancelled: CancellationException) { file.delete(); throw cancelled }
             catch (failure: Exception) {
-                error = failure.message ?: "语音加载失败，请重试"; prepared = false
+                error = failure.message ?: context.getString(R.string.review_audio_load_failed); prepared = false
                 manager.abandonAudioFocusRequest(focus)
             }
             finally { loading = false }
         }
-    }) { Text(if (loading) "正在加载语音…" else if (playing) "暂停批改语音" else "播放批改语音") }
+    }) { Text(stringResource(if (loading) R.string.review_audio_loading else if (playing) R.string.review_audio_pause else R.string.review_audio_play)) }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }

@@ -74,8 +74,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -114,7 +116,7 @@ private fun copyHomeworkRecording(context: Context, source: Uri): Uri {
         ?.lowercase()?.takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "m4a"
     val directory = File(context.filesDir, "pending-audio").apply { mkdirs() }
     val destination = File(directory, "recording-${System.currentTimeMillis()}.$extension")
-    val input = context.contentResolver.openInputStream(source) ?: error("无法读取系统录音")
+    val input = context.contentResolver.openInputStream(source) ?: error(context.getString(R.string.error_read_system_recording))
     input.use { stream -> FileOutputStream(destination).use { output -> stream.copyTo(output) } }
     return Uri.fromFile(destination)
 }
@@ -146,8 +148,8 @@ private val AllDoneMelody = listOf(
 )
 
 private data class CelebrationVariant(
-    val headline: String,
-    val encouragement: String,
+    @StringRes val headlineRes: Int,
+    @StringRes val encouragementRes: Int,
     val melody: List<MelodyNote>,
     val colors: List<Color>,
 )
@@ -156,17 +158,17 @@ private data class CelebrationEvent(val taskTitle: String, val allTasksComplete:
 private data class PhotoLoadState(val bitmap: Bitmap? = null, val finished: Boolean = false)
 
 private val CelebrationVariants = listOf(
-    CelebrationVariant("太棒啦！", "宝贝，你完成了《%s》！", shortFanfare(523.25, 659.25, 783.99, 1_046.50), listOf(Color(0xFFFFD166), Color(0xFFFF70A6), Color(0xFF70D6FF))),
-    CelebrationVariant("闯关成功！", "《%s》完成，给你一颗闪亮小星星！", shortFanfare(659.25, 783.99, 1_046.50, 783.99), listOf(Color(0xFF9BEEA0), Color(0xFFFFB86B), Color(0xFFA0C4FF))),
-    CelebrationVariant("你真厉害！", "宝贝，又完成一项，今天的你超有力量！", shortFanfare(392.00, 523.25, 659.25, 783.99), listOf(Color(0xFFFF9FB2), Color(0xFFFFD166), Color(0xFFCDB4DB))),
-    CelebrationVariant("耶！完成啦！", "《%s》拿下！继续保持这个好状态！", shortFanfare(523.25, 783.99, 659.25, 1_046.50), listOf(Color(0xFF70D6FF), Color(0xFFFF70A6), Color(0xFFB9FBC0))),
-    CelebrationVariant("掌声送给你！", "宝贝，认真完成《%s》的你最闪耀！", shortFanfare(440.00, 554.37, 659.25, 880.00), listOf(Color(0xFFFFC857), Color(0xFFBDB2FF), Color(0xFF8EECF5))),
+    CelebrationVariant(R.string.celebrate_v1_headline, R.string.celebrate_v1_body, shortFanfare(523.25, 659.25, 783.99, 1_046.50), listOf(Color(0xFFFFD166), Color(0xFFFF70A6), Color(0xFF70D6FF))),
+    CelebrationVariant(R.string.celebrate_v2_headline, R.string.celebrate_v2_body, shortFanfare(659.25, 783.99, 1_046.50, 783.99), listOf(Color(0xFF9BEEA0), Color(0xFFFFB86B), Color(0xFFA0C4FF))),
+    CelebrationVariant(R.string.celebrate_v3_headline, R.string.celebrate_v3_body, shortFanfare(392.00, 523.25, 659.25, 783.99), listOf(Color(0xFFFF9FB2), Color(0xFFFFD166), Color(0xFFCDB4DB))),
+    CelebrationVariant(R.string.celebrate_v4_headline, R.string.celebrate_v4_body, shortFanfare(523.25, 783.99, 659.25, 1_046.50), listOf(Color(0xFF70D6FF), Color(0xFFFF70A6), Color(0xFFB9FBC0))),
+    CelebrationVariant(R.string.celebrate_v5_headline, R.string.celebrate_v5_body, shortFanfare(440.00, 554.37, 659.25, 880.00), listOf(Color(0xFFFFC857), Color(0xFFBDB2FF), Color(0xFF8EECF5))),
 )
 
 private val AllDoneCelebrationVariants = listOf(
-    CelebrationVariant("全部作业完成！", "宝贝，今天的作业全都写完啦！你太了不起了！", AllDoneMelody, listOf(Color(0xFFFFD166), Color(0xFFFF70A6), Color(0xFF70D6FF), Color(0xFFB9FBC0), Color(0xFFCDB4DB))),
-    CelebrationVariant("今日小冠军！", "耶！全部闯关成功，快给自己一个大大的拥抱！", AllDoneMelody, listOf(Color(0xFFFFC857), Color(0xFF8EECF5), Color(0xFFFF9FB2), Color(0xFF9BEEA0), Color(0xFFBDB2FF))),
-    CelebrationVariant("星星都为你鼓掌！", "宝贝，今天的努力圆满收官，真为你骄傲！", AllDoneMelody, listOf(Color(0xFFFFB86B), Color(0xFFA0C4FF), Color(0xFFFF70A6), Color(0xFFB9FBC0), Color(0xFFFFD166))),
+    CelebrationVariant(R.string.celebrate_all1_headline, R.string.celebrate_all1_body, AllDoneMelody, listOf(Color(0xFFFFD166), Color(0xFFFF70A6), Color(0xFF70D6FF), Color(0xFFB9FBC0), Color(0xFFCDB4DB))),
+    CelebrationVariant(R.string.celebrate_all2_headline, R.string.celebrate_all2_body, AllDoneMelody, listOf(Color(0xFFFFC857), Color(0xFF8EECF5), Color(0xFFFF9FB2), Color(0xFF9BEEA0), Color(0xFFBDB2FF))),
+    CelebrationVariant(R.string.celebrate_all3_headline, R.string.celebrate_all3_body, AllDoneMelody, listOf(Color(0xFFFFB86B), Color(0xFFA0C4FF), Color(0xFFFF70A6), Color(0xFFB9FBC0), Color(0xFFFFD166))),
 )
 
 /** A short, gentle fanfare generated locally so the celebration needs no media asset or network. */
@@ -215,6 +217,12 @@ private object CelebrationSound {
 }
 
 class MainActivity : ComponentActivity() {
+    private var appliedLanguage: AppLanguage = AppLanguage.SYSTEM
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     private val recordingScreenLock by lazy {
         ViewModelProvider(this)[RecordingScreenLock::class.java]
     }
@@ -311,6 +319,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        appliedLanguage = AppLocaleManager.getLanguage(this)
         if (HomeworkApi.saveAuthorizationResult(this, intent?.data)) trelloAuthorizationRevision++
         if (!BuildConfig.PLAY_DISTRIBUTION) {
             setShowWhenLocked(true)
@@ -361,6 +370,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (AppLocaleManager.getLanguage(this) != appliedLanguage) {
+            recreate()
+            return
+        }
         // Also handles returning via Home/back without a successful recording result.
         finishRecordingScreenProtection()
         KioskPolicy(this).apply {
@@ -801,7 +814,7 @@ private fun HomeworkBuddyApp() {
             }
             showCameraConfirm = true
         } else {
-            if (result.resultCode == Activity.RESULT_OK) connectionError = "扫描照片保存失败，请重新拍摄。"
+            if (result.resultCode == Activity.RESULT_OK) connectionError = context.getString(R.string.error_scan_save_failed)
             photo?.let { runCatching { context.contentResolver.delete(it, null, null) } }
             recoverPhotoCapture()
         }
@@ -813,7 +826,7 @@ private fun HomeworkBuddyApp() {
         if (result.resultCode == Activity.RESULT_OK) {
             val source = result.data?.data
             if (source == null) {
-                connectionError = "录音机没有返回录音文件，请重新录制。"
+                connectionError = context.getString(R.string.error_recorder_no_file)
             } else {
                 // The recorder's grant can be temporary. Keep an app-owned copy
                 // for Trello uploads and offline retries, while retaining the
@@ -825,7 +838,7 @@ private fun HomeworkBuddyApp() {
                         recordedAudioElapsedSeconds = taskElapsedSeconds.takeIf { submissionTask?.id == selectedId } ?: 0
                         showCameraConfirm = true
                     }
-                    .onFailure { error -> connectionError = "无法保存录音：${error.message ?: "请重试"}" }
+                    .onFailure { error -> connectionError = context.getString(R.string.error_save_recording, error.message ?: context.getString(R.string.please_retry)) }
             }
         }
         KioskPolicy(context).revokeSystemRecorderAccess()
@@ -840,14 +853,14 @@ private fun HomeworkBuddyApp() {
                 capturePhoto = null
                 retakePhotoIndex = null
                 recoverPhotoCapture()
-                connectionError = "无法打开自动扫描，请重试。"
+                connectionError = context.getString(R.string.error_open_scanner_failed)
             }
         } else {
             photo?.let { deletePendingHomeworkPhoto(context, it) }
             capturePhoto = null
             retakePhotoIndex = null
             recoverPhotoCapture()
-            connectionError = "需要相机权限才能拍照记录作业。"
+            connectionError = context.getString(R.string.error_camera_permission_needed)
         }
     }
     fun launchPhotoCapture(task: HomeworkTask, replacementIndex: Int? = null) {
@@ -865,7 +878,7 @@ private fun HomeworkBuddyApp() {
                 capturePhoto = null
                 retakePhotoIndex = null
                 recoverPhotoCapture()
-                connectionError = "无法打开自动扫描，请重试。"
+                connectionError = context.getString(R.string.error_open_scanner_failed)
             }
         } else requestCameraPermission.launch(Manifest.permission.CAMERA)
     }
@@ -876,7 +889,7 @@ private fun HomeworkBuddyApp() {
     fun openDictationPhoto(task: HomeworkTask) {
         if (submittingTaskId != null || retryingPendingSubmissions || capturePhoto != null) return
         if (pendingStore.items().any { it.taskId == task.id }) {
-            connectionError = "上次提交尚未同步到 Trello，联网后会自动重试。"
+            connectionError = context.getString(R.string.error_pending_sync_retry)
             retryPendingSubmissions()
             return
         }
@@ -940,7 +953,7 @@ private fun HomeworkBuddyApp() {
             taskCache.saveWeek(weekTasks)
         }.onFailure { error ->
             if (error !is kotlinx.coroutines.CancellationException) {
-                reportSyncError(error, "拉取本周作业安排失败")
+                reportSyncError(error, context.getString(R.string.error_sync_week_schedule))
             }
         }
     }
@@ -976,7 +989,7 @@ private fun HomeworkBuddyApp() {
             // screen) cancels this effect. It is never a child-facing error.
             if (error is kotlinx.coroutines.CancellationException || error.message == "The coroutine scope left composition.") return@onFailure
             Log.e("HomeworkHistory", "weekly import failed", error)
-            reportSyncError(error, "拉取本周完成记录失败")
+            reportSyncError(error, context.getString(R.string.error_sync_week_history))
         }
     }
 
@@ -994,11 +1007,11 @@ private fun HomeworkBuddyApp() {
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: AuthorizationExpiredException) {
-                reportSyncError(error, "拉取作业表格失败")
+                reportSyncError(error, context.getString(R.string.error_sync_table))
                 return@LaunchedEffect
             } catch (error: Exception) {
                 Log.w("HomeworkTable", "Unable to refresh homework table", error)
-                tableError = "作业表格同步失败，请点击刷新重试"
+                tableError = context.getString(R.string.error_sync_table_retry)
             } finally {
                 tableLoading = false
             }
@@ -1064,7 +1077,7 @@ private fun HomeworkBuddyApp() {
                 // example while the tablet sleeps). That is normal lifecycle behavior,
                 // not a sync failure, so do not surface it as an error to the child.
                 if (error is kotlinx.coroutines.CancellationException) throw error
-                reportSyncError(error, "同步当天作业失败")
+                reportSyncError(error, context.getString(R.string.error_sync_today))
             }
             retryPendingSubmissions()
             refreshing = false
@@ -1075,7 +1088,7 @@ private fun HomeworkBuddyApp() {
     fun checkTrelloAuthorization() {
         if (checkingAuthorization) return
         if (!api.hasAuthorization) {
-            connectionError = "还没有收到 Trello 授权，请在浏览器中点击允许后返回应用。"
+            connectionError = context.getString(R.string.error_trello_auth_not_received)
             return
         }
         checkingAuthorization = true
@@ -1088,15 +1101,14 @@ private fun HomeworkBuddyApp() {
                     val values = api.boards()
                     trelloBoards = values; selectedBoardId = values.firstOrNull()?.id.orEmpty()
                     connectionError = if (values.isEmpty()) {
-                        if (BuildConfig.PLAY_DISTRIBUTION) "没有可用的私有看板。请家长在 Trello 创建或加入私有看板后继续。"
-                        else "这个 Trello 账户还没有看板，请先创建看板。"
+                        context.getString(if (BuildConfig.PLAY_DISTRIBUTION) R.string.error_trello_no_private_board else R.string.error_trello_no_board)
                     } else null
                 }
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 if (error is AuthorizationExpiredException) reportSyncError(error, "")
-                else connectionError = error.message ?: "无法读取看板，请重试。"
+                else connectionError = error.message ?: context.getString(R.string.error_trello_read_boards)
             } finally { checkingAuthorization = false }
         }
     }
@@ -1112,13 +1124,13 @@ private fun HomeworkBuddyApp() {
         authorizationStarted = true
         authorizationExpired = false
         if (kioskPolicy.isDeviceOwner && kioskPolicy.mode() == KioskMode.STUDY) {
-            kioskPolicy.pause(15, activity, source = "Trello 授权", parentVerified = parentVerified)
-            connectionError = "已临时开放 15 分钟，请在浏览器中完成授权。"
+            kioskPolicy.pause(15, activity, source = context.getString(R.string.source_trello_auth), parentVerified = parentVerified)
+            connectionError = context.getString(R.string.trello_temp_open_auth_hint)
         }
         if (BuildConfig.PLAY_DISTRIBUTION) {
             runCatching { api.openAuthorization() }.onFailure {
                 authorizationStarted = api.hasAuthorization
-                connectionError = "无法打开浏览器，请安装浏览器后重试。"
+                connectionError = context.getString(R.string.error_open_browser)
             }
         } else api.openAuthorization()
     }
@@ -1127,7 +1139,7 @@ private fun HomeworkBuddyApp() {
         if (showNameDialog) {
             Surface(Modifier.fillMaxSize()) {}
             if (showParentGuide) {
-                ParentWelcomeGuide(finishLabel = "开始设置平板") {
+                ParentWelcomeGuide(finishLabel = stringResource(R.string.guide_start_setup)) {
                     profile.edit().putBoolean("parent_guide_seen", true).apply()
                     showParentGuide = false
                 }
@@ -1161,7 +1173,7 @@ private fun HomeworkBuddyApp() {
                 { value ->
                     runCatching { api.importParentAuthorization(value) }
                         .onSuccess { checkTrelloAuthorization() }
-                        .onFailure { connectionError = it.message ?: "保存授权码失败" }
+                        .onFailure { connectionError = it.message ?: context.getString(R.string.error_save_auth_code) }
                 }
             } else null,
             onDemo = if (BuildConfig.PLAY_DISTRIBUTION && !authorizationExpired && !checkingAuthorization) {
@@ -1172,18 +1184,18 @@ private fun HomeworkBuddyApp() {
                 scope.launch {
                     runCatching { api.initialize(selectedBoardId) }
                         .onSuccess { connected = true; showConnectionDialog = false; authorizationExpired = false }
-                        .onFailure { connectionError = it.message ?: "保存看板设置失败" }
+                        .onFailure { connectionError = it.message ?: context.getString(R.string.error_save_board_settings) }
                 }
             },
         )
         if (showTrelloDisclosure) AlertDialog(
             onDismissRequest = { showTrelloDisclosure = false },
-            title = { Text("请家长确认 Trello 同步") },
-            text = { Text("请由家长登录自己的 Trello 账号并选择私有看板。应用会读取作业和批改结果，将开始和完成记录以及你确认提交的文字、照片或录音发送到看板。拥有看板访问权限的人可以查看这些内容。请勿提交与作业无关的个人信息。") },
+            title = { Text(stringResource(R.string.trello_disclosure_title)) },
+            text = { Text(stringResource(R.string.trello_disclosure_body)) },
             confirmButton = {
-                Button(onClick = { showTrelloDisclosure = false; launchTrelloAuthorization() }) { Text("我是家长，继续授权") }
+                Button(onClick = { showTrelloDisclosure = false; launchTrelloAuthorization() }) { Text(stringResource(R.string.trello_disclosure_confirm)) }
             },
-            dismissButton = { TextButton(onClick = { showTrelloDisclosure = false }) { Text("取消") } },
+            dismissButton = { TextButton(onClick = { showTrelloDisclosure = false }) { Text(stringResource(R.string.cancel)) } },
         )
         if (showTrelloVerification) ParentCodeDialog(onDismiss = { showTrelloVerification = false }, onVerified = {
             showTrelloVerification = false
@@ -1204,7 +1216,7 @@ private fun HomeworkBuddyApp() {
             }
         }
         HomeworkHome(
-            slogan = if (demoMode) "本机示例 · 作业成果不会发送" else slogan,
+            slogan = if (demoMode) stringResource(R.string.demo_banner_slogan) else slogan,
             onExitDemo = if (demoMode && submittingTaskId == null) {
                 { PlayDemo.setEnabled(context, false); activity?.recreate() }
             } else null,
@@ -1274,7 +1286,7 @@ private fun HomeworkBuddyApp() {
                 scope.launch {
                     runCatching { api.syncActivity() }.onSuccess { tableRefreshRequest++ }.onFailure { error ->
                         if (error is kotlinx.coroutines.CancellationException) throw error
-                        reportSyncError(error, "开始记录已保存在本机，联网后自动同步")
+                        reportSyncError(error, context.getString(R.string.error_start_saved_offline))
                     }
                 }
                 if (!demoMode) HomeworkReminderScheduler.taskStarted(context, task.id)
@@ -1286,7 +1298,7 @@ private fun HomeworkBuddyApp() {
                 val task = detailTask
                 if (task != null && submittingTaskId == null && !retryingPendingSubmissions) {
                     if (hasPendingSubmission(task)) {
-                        connectionError = "上次提交尚未同步到 Trello，联网后会自动重试。"
+                        connectionError = context.getString(R.string.error_pending_sync_retry)
                         retryPendingSubmissions()
                     } else if (vocabularyPhotoRequiredFor(task)) {
                         openDictationPhoto(task)
@@ -1301,8 +1313,8 @@ private fun HomeworkBuddyApp() {
                     scope.launch {
                         try {
                             val correction = api.taskForCorrection(cardId)
-                            check(correction.canCorrect) { "这份作业已获 100 分，无需改错" }
-                            check(!hasPendingSubmission(correction)) { "上次提交尚未同步到 Trello，联网后会自动重试。" }
+                            check(correction.canCorrect) { context.getString(R.string.error_perfect_no_correction) }
+                            check(!hasPendingSubmission(correction)) { context.getString(R.string.error_pending_sync_retry) }
                             tasks = listOf(correction) + tasks.filterNot { it.id == cardId }
                             taskCache.saveToday(tasks)
                             selectedDate = tableTasks.firstOrNull { it.id == cardId }?.dueDate ?: correction.dueDate
@@ -1313,12 +1325,12 @@ private fun HomeworkBuddyApp() {
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled
                         } catch (error: Exception) {
-                            reportSyncError(error, "重新打开订正提交入口失败")
+                            reportSyncError(error, context.getString(R.string.error_reopen_correction))
                         } finally {
                             submittingTaskId = null
                         }
                     }
-                } else connectionError = "正在提交作业，请稍候再提交订正。"
+                } else connectionError = context.getString(R.string.error_submitting_wait_correction)
             },
             onChoosePhoto = {
                 selected?.let { current ->
@@ -1347,7 +1359,7 @@ private fun HomeworkBuddyApp() {
                     }.onFailure {
                         (activity as? MainActivity)?.finishRecordingScreenProtection()
                         KioskPolicy(context).revokeSystemRecorderAccess()
-                        connectionError = "无法打开系统录音机，请检查系统录音应用是否可用。"
+                        connectionError = context.getString(R.string.error_open_recorder)
                     }
                 }
             },
@@ -1365,7 +1377,7 @@ private fun HomeworkBuddyApp() {
                 val current = selected
                 val elapsedSeconds = taskElapsedSeconds.takeIf { current?.id == selectedId } ?: 0
                 if (attachments.isEmpty() || !connected || current == null) {
-                    connectionError = "请先关联 Trello 后再提交作业。"
+                    connectionError = context.getString(R.string.error_connect_trello_first)
                 } else if (submittingTaskId == null) {
                     submittingTaskId = current.id
                     val pending = PendingSubmission(
@@ -1397,7 +1409,7 @@ private fun HomeworkBuddyApp() {
                             .onFailure { error ->
                                 showCameraConfirm = false; pendingPhotos = emptyList(); pendingAudio = null; recordedAudioUri = null
                                 if (error is AuthorizationExpiredException) reportSyncError(error, "")
-                                else connectionError = "作业附件和完成状态尚未同步到 Trello，任务保留原状态；联网后会自动重试。"
+                                else connectionError = context.getString(R.string.error_attachment_sync_pending)
                             }
                         submittingTaskId = null
                         submissionTask = null
@@ -1412,9 +1424,9 @@ private fun HomeworkBuddyApp() {
                 val elapsedSeconds = taskElapsedSeconds.takeIf { current?.id == selectedId } ?: 0
                 val text = submissionText.trim()
                 if (!connected || current == null) {
-                    connectionError = "请先关联 Trello 后再提交作业。"
+                    connectionError = context.getString(R.string.error_connect_trello_first)
                 } else if (text.isBlank()) {
-                    connectionError = "请输入要提交的文字内容。"
+                    connectionError = context.getString(R.string.error_enter_text_first)
                 } else if (submittingTaskId == null) {
                     submittingTaskId = current.id
                     val pending = PendingSubmission(
@@ -1446,7 +1458,7 @@ private fun HomeworkBuddyApp() {
                             .onFailure { error ->
                                 showTextSubmission = false; submissionText = ""
                                 if (error is AuthorizationExpiredException) reportSyncError(error, "")
-                                else connectionError = "文字作业和完成状态尚未同步到 Trello，任务保留原状态；联网后会自动重试。"
+                                else connectionError = context.getString(R.string.error_text_sync_pending)
                             }
                         submittingTaskId = null
                         submissionTask = null
@@ -1507,8 +1519,8 @@ private fun HomeworkBuddyApp() {
 private fun CelebrationDialog(taskTitle: String, allTasksComplete: Boolean, completedEarly: Boolean, isCorrection: Boolean, onDismiss: () -> Unit) {
     val celebration = remember(taskTitle, allTasksComplete, completedEarly, isCorrection) {
         when (submissionCelebrationKind(isCorrection, completedEarly, allTasksComplete)) {
-            SubmissionCelebrationKind.CORRECTION -> CelebrationVariant("订正已提交！", "认真改错又进步一步！《%s》的订正已提交，等批改后再看看。", shortFanfare(523.25, 587.33, 659.25, 1_046.50), CelebrationVariants.first().colors)
-            SubmissionCelebrationKind.EARLY -> CelebrationVariant("提前完成，真棒！", "你提前完成了《%s》！主动学习，给你一个大大的赞！", AllDoneMelody, CelebrationVariants.first().colors)
+            SubmissionCelebrationKind.CORRECTION -> CelebrationVariant(R.string.celebrate_correction_headline, R.string.celebrate_correction_body, shortFanfare(523.25, 587.33, 659.25, 1_046.50), CelebrationVariants.first().colors)
+            SubmissionCelebrationKind.EARLY -> CelebrationVariant(R.string.celebrate_early_headline, R.string.celebrate_early_body, AllDoneMelody, CelebrationVariants.first().colors)
             SubmissionCelebrationKind.ALL_DONE -> AllDoneCelebrationVariants.random()
             SubmissionCelebrationKind.NORMAL -> CelebrationVariants.random()
         }
@@ -1551,11 +1563,11 @@ private fun CelebrationDialog(taskTitle: String, allTasksComplete: Boolean, comp
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (allTasksComplete) "🏆" else "🎉", fontSize = if (allTasksComplete) 92.sp else 68.sp)
                     Spacer(Modifier.height(8.dp))
-                    Text(celebration.headline, fontSize = if (allTasksComplete) 38.sp else 32.sp, fontWeight = FontWeight.Bold)
+                    Text(stringResource(celebration.headlineRes), fontSize = if (allTasksComplete) 38.sp else 32.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(8.dp))
-                    Text(celebration.encouragement.format(taskTitle), fontSize = 18.sp, color = Color(0xFFE0E9FF), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(celebration.encouragementRes, taskTitle), fontSize = 18.sp, color = Color(0xFFE0E9FF), maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(24.dp))
-                    Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFC857), contentColor = Ink)) { Text(if (allTasksComplete) "今天真棒！" else "继续加油") }
+                    Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFC857), contentColor = Ink)) { Text(stringResource(if (allTasksComplete) R.string.celebrate_btn_all_done else R.string.celebrate_btn_keep_going)) }
                 }
             }
         }
@@ -1570,15 +1582,22 @@ private fun CelebrationDialog(taskTitle: String, allTasksComplete: Boolean, comp
     val selectingBoard = boards.isNotEmpty()
     val importingToken = authorizationStarted && !selectingBoard && onImportToken != null
     var authorizationCode by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest = {}, icon = { Text("🔗", fontSize = 38.sp) }, title = { Text(if (expired) "Trello 授权已过期" else "请家长关联 Trello") }, text = {
+    AlertDialog(onDismissRequest = {}, icon = { Text("🔗", fontSize = 38.sp) }, title = { Text(stringResource(if (expired) R.string.trello_dialog_expired_title else R.string.trello_dialog_connect_title)) }, text = {
         Column(Modifier.heightIn(max = 430.dp).verticalScroll(rememberScrollState())) {
-            Text(when { expired && !selectingBoard -> "授权已失效，请家长重新授权 Trello；应用会尝试恢复原来的看板。授权 token 仅加密保存在平板。"; !authorizationStarted -> "家长授权后，这台平板会直接读取 Trello 作业。授权 token 仅加密保存在平板。"; selectingBoard -> "请选择这台平板使用的看板。系统使用“待完成”“已完成”“待改错”“已改错”四个列表，缺少时会自动创建。"; importingToken -> "浏览器中的授权由家长完成。"; BuildConfig.PLAY_DISTRIBUTION -> "点继续查看可用的私有看板。"; else -> "浏览器授权后会自动返回，并尝试恢复原有看板；如未自动完成，可点击继续。" })
+            Text(stringResource(when {
+                expired && !selectingBoard -> R.string.trello_dialog_expired_body
+                !authorizationStarted -> R.string.trello_dialog_connect_body
+                selectingBoard -> R.string.trello_dialog_select_board_body
+                importingToken -> R.string.trello_dialog_import_browser_body
+                BuildConfig.PLAY_DISTRIBUTION -> R.string.trello_dialog_play_continue_body
+                else -> R.string.trello_dialog_browser_return_body
+            }))
             if (importingToken) {
-                Text("请家长复制浏览器中 Trello 显示的授权码，返回这里粘贴。授权码可访问你的看板，请勿发送给他人。")
+                Text(stringResource(R.string.trello_dialog_import_token_hint))
                 OutlinedTextField(
                     value = authorizationCode,
                     onValueChange = { authorizationCode = it.take(256) },
-                    label = { Text("Trello 授权码") },
+                    label = { Text(stringResource(R.string.trello_dialog_token_label)) },
                     singleLine = true,
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
@@ -1596,11 +1615,11 @@ private fun CelebrationDialog(taskTitle: String, allTasksComplete: Boolean, comp
             importingToken -> { { onImportToken?.invoke(authorizationCode); authorizationCode = "" } }
             else -> onCheck
         },
-    ) { Text(when { checkingAuthorization -> "正在恢复连接…"; !authorizationStarted -> "授权 Trello"; selectingBoard -> "绑定看板"; else -> "继续" }) } },
+    ) { Text(stringResource(when { checkingAuthorization -> R.string.trello_dialog_restoring; !authorizationStarted -> R.string.trello_dialog_authorize; selectingBoard -> R.string.trello_dialog_bind_board; else -> R.string.continue_label })) } },
         dismissButton = {
             when {
-                authorizationStarted && !selectingBoard -> TextButton(onClick = onConnect, enabled = !checkingAuthorization) { Text("重新授权") }
-                onDemo != null && !selectingBoard -> TextButton(onClick = onDemo) { Text("体验示例") }
+                authorizationStarted && !selectingBoard -> TextButton(onClick = onConnect, enabled = !checkingAuthorization) { Text(stringResource(R.string.trello_dialog_reauthorize)) }
+                onDemo != null && !selectingBoard -> TextButton(onClick = onDemo) { Text(stringResource(R.string.try_demo)) }
             }
         },
     )
@@ -1613,18 +1632,18 @@ private fun NameDialog(onDemo: (() -> Unit)?, onSaved: (String) -> Unit) {
     AlertDialog(
         onDismissRequest = {},
         icon = { Text("👋", fontSize = 42.sp) },
-        title = { Text("你好！我怎么称呼你？") },
+        title = { Text(stringResource(R.string.name_dialog_title)) },
         text = {
             Column {
                 OutlinedTextField(
                     value = draft, onValueChange = { draft = it.take(12) }, singleLine = true,
-                    label = { Text(if (BuildConfig.PLAY_DISTRIBUTION) "昵称" else "你的名字") },
+                    label = { Text(stringResource(if (BuildConfig.PLAY_DISTRIBUTION) R.string.name_dialog_nickname else R.string.name_dialog_your_name)) },
                 )
-                if (BuildConfig.PLAY_DISTRIBUTION) TextButton(onClick = { openPlayPrivacyPolicy(context) }) { Text("隐私政策") }
+                if (BuildConfig.PLAY_DISTRIBUTION) TextButton(onClick = { openPlayPrivacyPolicy(context) }) { Text(stringResource(R.string.privacy_policy)) }
             }
         },
-        confirmButton = { Button(enabled = draft.isNotBlank(), onClick = { onSaved(draft.trim()) }) { Text("开始今天的作业") } },
-        dismissButton = { onDemo?.let { TextButton(onClick = it) { Text("体验示例") } } },
+        confirmButton = { Button(enabled = draft.isNotBlank(), onClick = { onSaved(draft.trim()) }) { Text(stringResource(R.string.name_dialog_start)) } },
+        dismissButton = { onDemo?.let { TextButton(onClick = it) { Text(stringResource(R.string.try_demo)) } } },
     )
 }
 
@@ -1665,13 +1684,13 @@ private fun HomeworkHome(slogan: String, onExitDemo: (() -> Unit)?, todayTasks: 
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            reviewError = failure.message ?: "批改结果加载失败"
+            reviewError = failure.message ?: context.getString(R.string.error_review_load_failed)
         } finally {
             reviewLoading = false
         }
     }
 
-    val reviewSyncError = reviewError?.let { "批改状态同步失败，请点击刷新重试" }
+    val reviewSyncError = reviewError?.let { stringResource(R.string.error_review_sync_retry) }
     val today = LocalDate.now()
     val weekBadges = remember(weekMarks, reviewTasks, todayTasks, activeElapsedSeconds, today) {
         weekMarks.map { (date, mark) ->
@@ -1734,7 +1753,8 @@ private fun HomeworkHome(slogan: String, onExitDemo: (() -> Unit)?, todayTasks: 
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             } else if (dayTasks.isEmpty() && selectedDate.isAfter(LocalDate.now())) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("${selectedDate.format(DateTimeFormatter.ofPattern("M月d日"))} 暂无作业安排", fontSize = 24.sp)
+                    val dateText = selectedDate.format(DateTimeFormatter.ofPattern(stringResource(R.string.date_format_month_day), AppLocaleManager.getEffectiveLocale(context)))
+                    Text(stringResource(R.string.future_date_no_tasks, dateText), fontSize = 24.sp)
                 }
             } else if (dayTasks.isEmpty() && selectedDate == LocalDate.now()) {
                 EmptyTaskState(Modifier.fillMaxSize())
@@ -1764,7 +1784,7 @@ private fun HomeworkHome(slogan: String, onExitDemo: (() -> Unit)?, todayTasks: 
                 color = MaterialTheme.colorScheme.surface,
             ) {
                 Column(Modifier.padding(12.dp)) {
-                    TextButton(onClick = onCloseDetail, modifier = Modifier.align(Alignment.End)) { Text("关闭") }
+                    TextButton(onClick = onCloseDetail, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.close)) }
                     task.requirements?.let { requirements ->
                         HomeworkRequirement(task.id, requirements, modifier = Modifier.padding(bottom = 10.dp))
                     }
@@ -1806,15 +1826,15 @@ private fun HomeworkHome(slogan: String, onExitDemo: (() -> Unit)?, todayTasks: 
     }
     if (showSubmissionChoice) AlertDialog(
         onDismissRequest = onDismissSubmissionChoice,
-        title = { Text(if (submissionType == HomeworkTaskType.PREVIEW) "提交预习成果" else "怎么提交作业？") },
+        title = { Text(stringResource(if (submissionType == HomeworkTaskType.PREVIEW) R.string.submit_preview_title else R.string.submit_how_title)) },
         text = {
             Column {
-                Text(if (PlayDemo.enabled(context)) "可以拍照、录音或直接提交文字。示例只在本机标记完成。" else "可以拍照、录音或直接提交文字。确认后上传到 Trello。")
-                TextButton(onClick = onChooseText) { Text("✏️ 提交文字") }
+                Text(stringResource(if (PlayDemo.enabled(context)) R.string.submit_how_demo_desc else R.string.submit_how_trello_desc))
+                TextButton(onClick = onChooseText) { Text(stringResource(R.string.submit_option_text)) }
             }
         },
-        confirmButton = { Button(onClick = onChoosePhoto) { Icon(Icons.Outlined.CameraAlt, null); Spacer(Modifier.width(8.dp)); Text("拍照") } },
-        dismissButton = { OutlinedButton(onClick = onChooseAudio) { Text("🎙️ 录音") } },
+        confirmButton = { Button(onClick = onChoosePhoto) { Icon(Icons.Outlined.CameraAlt, null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.submit_option_photo)) } },
+        dismissButton = { OutlinedButton(onClick = onChooseAudio) { Text(stringResource(R.string.submit_option_audio)) } },
     )
     if (showCameraConfirm && !audioAttached) HomeworkPhotoPreviewDialog(
         photos = photos,
@@ -1830,29 +1850,29 @@ private fun HomeworkHome(slogan: String, onExitDemo: (() -> Unit)?, todayTasks: 
     if (showCameraConfirm && audioAttached) AlertDialog(
         onDismissRequest = { if (!submitting) onRetake() },
         icon = { Text("🎙️", fontSize = 28.sp) },
-        title = { Text("上传作业录音") },
+        title = { Text(stringResource(R.string.submit_audio_title)) },
         text = {
-            Text(when {
-                PlayDemo.enabled(context) -> "录音已完成。示例只在本机标记完成。"
-                submitting -> "正在上传作业附件并完成任务…"
-                else -> "录音已完成，也已保存在系统录音机中，将作为附件上传到 Trello。"
-            })
+            Text(stringResource(when {
+                PlayDemo.enabled(context) -> R.string.submit_audio_demo_desc
+                submitting -> R.string.submit_audio_uploading_desc
+                else -> R.string.submit_audio_ready_desc
+            }))
         },
         confirmButton = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(onClick = onSubmit, enabled = !submitting, modifier = Modifier.fillMaxWidth()) {
-                    if (submitting) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("正在上传…") } else Text("上传并完成")
+                    if (submitting) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.photo_preview_uploading)) } else Text(stringResource(R.string.submit_upload_and_complete))
                 }
-                OutlinedButton(onClick = onRetake, enabled = !submitting, modifier = Modifier.fillMaxWidth()) { Text("返回") }
+                OutlinedButton(onClick = onRetake, enabled = !submitting, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.back)) }
             }
         },
     )
     if (showTextSubmission) AlertDialog(
         onDismissRequest = onDismissTextSubmission,
-        title = { Text(if (submissionType == HomeworkTaskType.PREVIEW) "提交预习记录" else "提交文字作业") },
-        text = { OutlinedTextField(value = submissionText, onValueChange = onSubmissionTextChange, modifier = Modifier.fillMaxWidth(), label = { Text("文字内容") }, placeholder = { Text("写下你的答案或完成情况") }, minLines = 4, enabled = !submitting) },
-        confirmButton = { Button(onClick = onSubmitText, enabled = !submitting && submissionText.isNotBlank()) { Text(if (submitting) "正在提交…" else "提交并完成") } },
-        dismissButton = { TextButton(onClick = onDismissTextSubmission, enabled = !submitting) { Text("取消") } },
+        title = { Text(stringResource(if (submissionType == HomeworkTaskType.PREVIEW) R.string.submit_text_preview_title else R.string.submit_text_title)) },
+        text = { OutlinedTextField(value = submissionText, onValueChange = onSubmissionTextChange, modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.submit_text_label)) }, placeholder = { Text(stringResource(R.string.submit_text_placeholder)) }, minLines = 4, enabled = !submitting) },
+        confirmButton = { Button(onClick = onSubmitText, enabled = !submitting && submissionText.isNotBlank()) { Text(stringResource(if (submitting) R.string.submit_submitting else R.string.submit_and_complete)) } },
+        dismissButton = { TextButton(onClick = onDismissTextSubmission, enabled = !submitting) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -1879,13 +1899,16 @@ private fun RemoteNoticeCard(notice: RemoteNotice) {
 }
 
 @Composable private fun WeekCalendar(week: List<Pair<LocalDate, CalendarDayBadge>>, selectedDate: LocalDate, onSelectDate: (LocalDate) -> Unit, modifier: Modifier = Modifier) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val locale = remember(context) { AppLocaleManager.getEffectiveLocale(context) }
     val today = LocalDate.now()
-    val dayNames = listOf("一", "二", "三", "四", "五", "六", "日")
     val currentOnSelectDate by rememberUpdatedState(onSelectDate)
+    val startFormat = DateTimeFormatter.ofPattern(stringResource(R.string.date_format_year_month_day), locale)
+    val endFormat = DateTimeFormatter.ofPattern(stringResource(R.string.date_format_month_day), locale)
     Column(modifier) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text("${calendarWeekStart(selectedDate).format(DateTimeFormatter.ofPattern("yyyy年M月d日"))} — ${calendarWeekStart(selectedDate).plusDays(6).format(DateTimeFormatter.ofPattern("M月d日"))}", fontSize = 13.sp)
-        TextButton(onClick = { onSelectDate(today) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) { Text("回到今天") }
+        Text("${calendarWeekStart(selectedDate).format(startFormat)} — ${calendarWeekStart(selectedDate).plusDays(6).format(endFormat)}", fontSize = 13.sp)
+        TextButton(onClick = { onSelectDate(today) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) { Text(stringResource(R.string.calendar_back_to_today)) }
     }
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Sky)
         .pointerInput(selectedDate) {
@@ -1907,8 +1930,8 @@ private fun RemoteNoticeCard(notice: RemoteNotice) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("周${dayNames[date.dayOfWeek.value - 1]}", fontSize = 11.sp, color = if (isSelected) Color.White else if (isToday) Primary else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
-                    Text("${date.dayOfMonth}日", fontSize = 13.sp, color = if (isSelected) Color.White else Ink, fontWeight = FontWeight.Bold)
+                    Text(date.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, locale), fontSize = 11.sp, color = if (isSelected) Color.White else if (isToday) Primary else MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.calendar_day_of_month, date.dayOfMonth), fontSize = 13.sp, color = if (isSelected) Color.White else Ink, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(3.dp))
                 Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
@@ -2060,7 +2083,7 @@ private fun LocalRecordingButton(localUri: String) {
         },
         contentPadding = PaddingValues(top = 5.dp, bottom = 0.dp),
     ) {
-        Text("🎙️ 在录音机中查看")
+        Text(stringResource(R.string.view_in_recorder))
     }
 }
 
@@ -2083,8 +2106,8 @@ private fun LocalRecordingButton(localUri: String) {
         Surface(Modifier.fillMaxSize().padding(24.dp), shape = RoundedCornerShape(24.dp), color = Color.Black) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("第 ${pagerState.currentPage + 1} / ${urls.size} 张", modifier = Modifier.weight(1f), color = Color.White)
-                    TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text("关闭") }
+                    Text(stringResource(R.string.photo_preview_counter, pagerState.currentPage + 1, urls.size), modifier = Modifier.weight(1f), color = Color.White)
+                    TextButton(onClick = onDismiss, colors = ButtonDefaults.textButtonColors(contentColor = Color.White)) { Text(stringResource(R.string.close)) }
                 }
                 HorizontalPager(
                     state = pagerState,
@@ -2100,7 +2123,7 @@ private fun LocalRecordingButton(localUri: String) {
                         state.bitmap?.let {
                             Image(
                                 it.asImageBitmap(),
-                                "作业图片，第 ${page + 1} / ${urls.size} 张（可双指缩放）",
+                                stringResource(R.string.photo_viewer_image_desc, page + 1, urls.size),
                                 Modifier.fillMaxSize()
                                     .transformable(transformState, canPan = { scale > 1f }, enabled = page == pagerState.currentPage)
                                     .graphicsLayer {
@@ -2113,7 +2136,7 @@ private fun LocalRecordingButton(localUri: String) {
                             )
                         }
                         if (!state.finished) CircularProgressIndicator(color = Color.White)
-                        else if (state.bitmap == null) Text("图片加载失败，请稍后重试", color = Color.White)
+                        else if (state.bitmap == null) Text(stringResource(R.string.photo_viewer_load_failed), color = Color.White)
                     }
                 }
                 if (urls.size > 1) {
@@ -2122,16 +2145,16 @@ private fun LocalRecordingButton(localUri: String) {
                             onClick = { scope.launch { pagerState.scrollToPage(pagerState.currentPage - 1) } },
                             enabled = pagerState.currentPage > 0 && !pagerState.isScrollInProgress,
                             colors = ButtonDefaults.textButtonColors(contentColor = Color.White, disabledContentColor = Color.Gray),
-                        ) { Text("上一张") }
+                        ) { Text(stringResource(R.string.photo_preview_prev)) }
                         TextButton(
                             onClick = { scope.launch { pagerState.scrollToPage(pagerState.currentPage + 1) } },
                             enabled = pagerState.currentPage < urls.lastIndex && !pagerState.isScrollInProgress,
                             colors = ButtonDefaults.textButtonColors(contentColor = Color.White, disabledContentColor = Color.Gray),
-                        ) { Text("下一张") }
+                        ) { Text(stringResource(R.string.photo_preview_next)) }
                     }
                 }
                 Text(
-                    if (urls.size > 1) "左右滑动切换，双指缩放；放大后可拖动或用按钮切换" else "双指可放大缩小，放大后可拖动查看",
+                    stringResource(if (urls.size > 1) R.string.photo_viewer_hint_multi else R.string.photo_viewer_hint_single),
                     modifier = Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 12.dp, vertical = 12.dp),
                     color = Color.White,
                     fontSize = 13.sp,
@@ -2145,20 +2168,20 @@ private fun LocalRecordingButton(localUri: String) {
     val avg = report.avgEarlyMinutes
     Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = if (report.reward) Sun else Leaf, contentColor = Ink) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-            Text("本周周报", fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            Text(stringResource(R.string.weekly_report_title), fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(4.dp))
             Text(
                 when {
-                    avg == null -> "本周还没有完成记录"
-                    avg >= 0 -> "本周平均提前 ${avg.roundToInt()} 分钟完成"
-                    else -> "本周平均晚了 ${(-avg).roundToInt()} 分钟"
+                    avg == null -> stringResource(R.string.weekly_report_empty)
+                    avg >= 0 -> stringResource(R.string.weekly_report_early, avg.roundToInt())
+                    else -> stringResource(R.string.weekly_report_late, (-avg).roundToInt())
                 },
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Medium,
             )
             if (report.reward) {
                 Spacer(Modifier.height(4.dp))
-                Text("🏆 奖励一朵金花", fontSize = 15.sp, color = Color(0xFF24733A), fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.weekly_report_reward), fontSize = 15.sp, color = Color(0xFF24733A), fontWeight = FontWeight.Medium)
             }
         }
     }
@@ -2169,7 +2192,7 @@ private fun LocalRecordingButton(localUri: String) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).combinedClickable(onClick = {}, onLongClick = onParent)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("今天的作业", fontSize = if (BuildConfig.PLAY_DISTRIBUTION) 25.sp else 30.sp, fontWeight = FontWeight.Medium)
+                Text(stringResource(R.string.header_today_homework), fontSize = if (BuildConfig.PLAY_DISTRIBUTION) 25.sp else 30.sp, fontWeight = FontWeight.Medium)
                 if (!BuildConfig.PLAY_DISTRIBUTION) {
                     Spacer(Modifier.width(8.dp))
                     TeacherConnectionIcon(teacherConnection)
@@ -2179,9 +2202,9 @@ private fun LocalRecordingButton(localUri: String) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (BuildConfig.PLAY_DISTRIBUTION) {
-                if (onExitDemo != null) TextButton(onClick = onExitDemo) { Text("退出示例") }
-                IconButton(onClick = onParent) { Icon(Icons.Outlined.Settings, "家长设置") }
-                IconButton(onClick = onRefresh, enabled = !refreshing) { Icon(Icons.Outlined.Refresh, "刷新") }
+                if (onExitDemo != null) TextButton(onClick = onExitDemo) { Text(stringResource(R.string.header_exit_demo)) }
+                IconButton(onClick = onParent) { Icon(Icons.Outlined.Settings, stringResource(R.string.parent_settings_title)) }
+                IconButton(onClick = onRefresh, enabled = !refreshing) { Icon(Icons.Outlined.Refresh, stringResource(R.string.refresh)) }
                 return@Row
             }
             val isStudyMode = kioskMode == KioskMode.STUDY
@@ -2191,14 +2214,14 @@ private fun LocalRecordingButton(localUri: String) {
                 contentColor = if (isStudyMode) Color(0xFF24733A) else MaterialTheme.colorScheme.onSecondaryContainer,
             ) {
                 Row(Modifier.padding(horizontal = 13.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(if (isStudyMode) Icons.Outlined.Lock else Icons.Outlined.LockOpen, null, modifier = Modifier.size(19.dp)); Spacer(Modifier.width(6.dp)); Text(if (isStudyMode) "学习模式" else "普通模式", fontWeight = FontWeight.Medium)
+                    Icon(if (isStudyMode) Icons.Outlined.Lock else Icons.Outlined.LockOpen, null, modifier = Modifier.size(19.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(if (isStudyMode) R.string.kiosk_mode_study else R.string.kiosk_mode_normal), fontWeight = FontWeight.Medium)
                 }
             }
             FilledTonalButton(onClick = onStudyApps, shape = RoundedCornerShape(18.dp), contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)) {
-                Icon(Icons.Outlined.Apps, null, modifier = Modifier.size(19.dp)); Spacer(Modifier.width(6.dp)); Text("学习应用")
+                Icon(Icons.Outlined.Apps, null, modifier = Modifier.size(19.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.tool_study_apps))
             }
             FilledTonalButton(onClick = onRefresh, enabled = !refreshing, shape = RoundedCornerShape(18.dp), contentPadding = PaddingValues(horizontal = 13.dp, vertical = 9.dp)) {
-                Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(19.dp)); Spacer(Modifier.width(6.dp)); Text(if (refreshing) "刷新中…" else "刷新")
+                Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(19.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(if (refreshing) R.string.refreshing else R.string.refresh))
             }
             StudyActivityBadges(studyActivity, systemNonAllowedApps, onBlockedApps)
             CaptureStatusBadge(captureStatus)
@@ -2207,18 +2230,19 @@ private fun LocalRecordingButton(localUri: String) {
 }
 
 @Composable private fun TeacherConnectionIcon(connection: TeacherConnectionSnapshot) {
-    val (icon, tint, description) = when (connection.status) {
-        "已连接" -> Triple(Icons.Outlined.CloudDone, Color(0xFF24733A), "已连接李老师服务")
-        "正在连接" -> Triple(Icons.Outlined.CloudSync, Color(0xFF765B11), "正在连接李老师服务")
-        else -> Triple(Icons.Outlined.CloudOff, MaterialTheme.colorScheme.error, "未连接李老师服务")
+    val (icon, tint, descRes) = when (connection.status) {
+        "已连接" -> Triple(Icons.Outlined.CloudDone, Color(0xFF24733A), R.string.teacher_icon_connected)
+        "正在连接" -> Triple(Icons.Outlined.CloudSync, Color(0xFF765B11), R.string.teacher_icon_connecting)
+        else -> Triple(Icons.Outlined.CloudOff, MaterialTheme.colorScheme.error, R.string.teacher_icon_disconnected)
     }
-    Icon(icon, description, modifier = Modifier.size(24.dp), tint = tint)
+    Icon(icon, stringResource(descRes), modifier = Modifier.size(24.dp), tint = tint)
 }
 
 @Composable private fun StudyActivityBadges(activity: StudyActivity, systemNonAllowedApps: List<SystemAppUsage>, onBlockedApps: () -> Unit) {
-    if (activity.switches > 0) MetricBadge("切换 APP ${activity.switches} 次")
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (activity.switches > 0) MetricBadge(stringResource(R.string.badge_app_switches, activity.switches))
     val totalSeconds = systemNonAllowedApps.sumOf { it.foregroundSeconds }
-    if (totalSeconds > 0) MetricBadge("非允许 APP ${formatStudyDuration(totalSeconds)}", onClick = onBlockedApps)
+    if (totalSeconds > 0) MetricBadge(stringResource(R.string.badge_blocked_apps, formatStudyDuration(context, totalSeconds)), onClick = onBlockedApps)
 }
 
 @Composable private fun MetricBadge(label: String, onClick: (() -> Unit)? = null) {
@@ -2228,21 +2252,22 @@ private fun LocalRecordingButton(localUri: String) {
 }
 
 @Composable private fun BlockedAppsDialog(apps: List<SystemAppUsage>, onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("今日非允许应用") },
+        title = { Text(stringResource(R.string.blocked_apps_title)) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                Text("来自系统的今日前台使用时长", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.blocked_apps_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(12.dp))
                 if (apps.isEmpty()) {
-                    Text("暂时没有可展示的使用记录。请确认已开启“使用情况访问”权限。", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.blocked_apps_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 apps.forEach { usage ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(usage.label, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
-                            Text(formatStudyDuration(usage.foregroundSeconds), color = Color(0xFF765B11), fontWeight = FontWeight.Medium)
+                            Text(formatStudyDuration(context, usage.foregroundSeconds), color = Color(0xFF765B11), fontWeight = FontWeight.Medium)
                         }
                         mergeDisplayedUsagePeriods(usage.periods).forEach { period ->
                             Text(
@@ -2256,7 +2281,7 @@ private fun LocalRecordingButton(localUri: String) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("知道了") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.got_it)) } },
     )
 }
 
@@ -2278,19 +2303,20 @@ private fun mergeDisplayedUsagePeriods(periods: List<SystemUsagePeriod>): List<S
     return merged
 }
 
-private fun formatStudyDuration(seconds: Long): String {
+private fun formatStudyDuration(context: Context, seconds: Long): String {
     val minutes = seconds / 60
     val remainder = seconds % 60
     return when {
-        minutes > 0 && remainder > 0 -> "${minutes} 分 ${remainder} 秒"
-        minutes > 0 -> "${minutes} 分"
-        else -> "${remainder} 秒"
+        minutes > 0 && remainder > 0 -> context.getString(R.string.duration_min_sec, minutes, remainder)
+        minutes > 0 -> context.getString(R.string.duration_min, minutes)
+        else -> context.getString(R.string.duration_sec, remainder)
     }
 }
 
 @Composable private fun CaptureStatusBadge(status: CaptureStatus?) {
     if (status == null) return
-    val label = status.label()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val label = status.label(context)
     val color = if (status.active) Color(0xFFFFE9EE) else Sun
     val content = if (status.active) Color(0xFFB3264A) else Color(0xFF765B11)
     Surface(shape = RoundedCornerShape(18.dp), color = color, contentColor = content) {
@@ -2300,7 +2326,7 @@ private fun formatStudyDuration(seconds: Long): String {
 
 @Composable private fun EmptyTaskState(modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(26.dp)).background(Leaf), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("🎉", fontSize = 58.sp); Spacer(Modifier.height(12.dp)); Text("今天还没有作业", fontSize = 26.sp, fontWeight = FontWeight.Medium); Text("请家长在 Trello 看板的「待完成」里新建卡片，把截止日期设为今天，再回到这里刷新。", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) { Text("🎉", fontSize = 58.sp); Spacer(Modifier.height(12.dp)); Text(stringResource(R.string.empty_today_title), fontSize = 26.sp, fontWeight = FontWeight.Medium); Text(stringResource(R.string.empty_today_desc), color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 
@@ -2324,26 +2350,26 @@ private fun formatStudyDuration(seconds: Long): String {
                 if (task.subject != "作业") Text(task.subject, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 TaskStatusPill(task.status)
             }
-            Text("截止 ${task.deadline.format(DateTimeFormatter.ofPattern("HH:mm"))}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.deadline_time_format, task.deadline.format(DateTimeFormatter.ofPattern("HH:mm"))), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         HomeworkTaskTitle(task, fontSize = 30.sp, fontWeight = FontWeight.Medium)
         task.gradeResult?.let { HomeworkGradeBadge(it) }
         HomeworkDescription(task)
-        startedAt?.let { Text("开始 ${homeworkTimeLabel(it)}") }
-        completedAt?.let { Text("完成 ${homeworkTimeLabel(it)}", color = Color(0xFF24733A)) }
-        duration?.let { Text("实际用时 ${elapsedLabel(it)}") }
+        startedAt?.let { Text(stringResource(R.string.task_started_time, homeworkTimeLabel(it))) }
+        completedAt?.let { Text(stringResource(R.string.task_completed_time, homeworkTimeLabel(it)), color = Color(0xFF24733A)) }
+        duration?.let { Text(stringResource(R.string.task_actual_duration, elapsedLabel(it))) }
         if (photos.isNotEmpty()) {
             FilledTonalButton(onClick = { showPhotos = true }) {
                 Icon(Icons.Outlined.CameraAlt, null)
                 Spacer(Modifier.width(8.dp))
-                Text("查看照片（${photos.size} 张）")
+                Text(stringResource(R.string.task_view_photos, photos.size))
             }
         }
-        if (hasReview) OutlinedButton(onClick = onReview) { Text("查看批改结果") }
+        if (hasReview) OutlinedButton(onClick = onReview) { Text(stringResource(R.string.task_view_review)) }
         FilledTonalButton(onClick = onSubmitAgain, enabled = !submitting) {
             Icon(Icons.Outlined.CameraAlt, null)
             Spacer(Modifier.width(8.dp))
-            Text("再次提交")
+            Text(stringResource(R.string.task_submit_again))
         }
         HomeworkLinkButton(task, onOpenVocabulary)
         PdfAttachmentButtons(task)
@@ -2360,24 +2386,24 @@ private fun formatStudyDuration(seconds: Long): String {
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val words = remember(task.type, task.task, task.link, task.description) { HomeworkTaskDetails.vocabularyWords(task) }
-    val vocabularyLabel = if (task.status.isSubmitted) "重新背单词" else "打开背单词"
+    val vocabularyLabel = stringResource(if (task.status.isSubmitted) R.string.task_reopen_vocab else R.string.task_open_vocab)
     if (words.isNotEmpty()) {
         FilledTonalButton(onClick = { onOpenVocabulary(task, words) }, enabled = enabled) {
             Text(when {
-                task.type == HomeworkTaskType.ENGLISH_READING -> "读单词"
-                vocabularyPhotoRequired -> "拍照提交听写"
+                task.type == HomeworkTaskType.ENGLISH_READING -> stringResource(R.string.vocab_title_read_words)
+                vocabularyPhotoRequired -> stringResource(R.string.task_photo_dictation)
                 else -> vocabularyLabel
             })
         }
         return
     }
     if (task.type == HomeworkTaskType.WORD_MEMORIZATION) {
-        Text("未找到背单词词表，请刷新作业后重试。", color = MaterialTheme.colorScheme.error)
+        Text(stringResource(R.string.task_vocab_list_missing), color = MaterialTheme.colorScheme.error)
         return
     }
     if (task.type == HomeworkTaskType.ENGLISH_READING && HomeworkTaskDetails.readingText(task.description) != null) {
         FilledTonalButton(onClick = { ReadingActivity.open(context, task) }, enabled = enabled) {
-            Text("打开英语阅读")
+            Text(stringResource(R.string.task_open_english_reading))
         }
         return
     }
@@ -2387,8 +2413,8 @@ private fun formatStudyDuration(seconds: Long): String {
         }, enabled = enabled) {
             Text(when (task.type) {
                 HomeworkTaskType.WORD_MEMORIZATION -> vocabularyLabel
-                HomeworkTaskType.ENGLISH_READING -> "打开英语阅读"
-                else -> "打开作业链接"
+                HomeworkTaskType.ENGLISH_READING -> stringResource(R.string.task_open_english_reading)
+                else -> stringResource(R.string.task_open_link)
             })
         }
     }
@@ -2412,9 +2438,9 @@ private fun formatStudyDuration(seconds: Long): String {
                     TaskStatusPill(task.status)
                 }
                 Column(horizontalAlignment = Alignment.End) {
-                    Text("截止 ${task.deadline.format(DateTimeFormatter.ofPattern("HH:mm"))}", fontSize = 18.sp, fontWeight = FontWeight.Bold,
+                    Text(stringResource(R.string.deadline_time_format, task.deadline.format(DateTimeFormatter.ofPattern("HH:mm"))), fontSize = 18.sp, fontWeight = FontWeight.Bold,
                         color = if (overdue) OverdueInk else MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (running) Text("已用时 ${elapsedLabel(elapsedSeconds)}", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (running) Text(stringResource(R.string.elapsed_time_format, elapsedLabel(elapsedSeconds)), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -2422,13 +2448,13 @@ private fun formatStudyDuration(seconds: Long): String {
             Column(Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.Start) {
                 HomeworkTaskTitle(task, fontSize = 30.sp, fontWeight = FontWeight.Medium)
                 task.gradeResult?.let { HomeworkGradeBadge(it) }
-                if (overdue) Text("已超过截止时间，请优先完成", color = OverdueInk, fontWeight = FontWeight.Medium)
-                if (task.canCorrect) Text("请查看这份作业的批改结果，改好后提交修改后的内容。", color = MaterialTheme.colorScheme.primary)
-                task.startedAtEpochSeconds?.let { Text("开始 ${homeworkTimeLabel(it)}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp) }
+                if (overdue) Text(stringResource(R.string.task_overdue_hint), color = OverdueInk, fontWeight = FontWeight.Medium)
+                if (task.canCorrect) Text(stringResource(R.string.task_correction_hint), color = MaterialTheme.colorScheme.primary)
+                task.startedAtEpochSeconds?.let { Text(stringResource(R.string.task_started_time, homeworkTimeLabel(it)), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp) }
                 Spacer(Modifier.height(12.dp))
                 HomeworkDescription(task)
                 if (task.type == HomeworkTaskType.ARITHMETIC) {
-                    Text("口算 · ${arithmeticQuestions(task.task).size} 题，开始后在这里展示题目", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(stringResource(R.string.task_arithmetic_preview, arithmeticQuestions(task.task).size), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -2438,38 +2464,38 @@ private fun formatStudyDuration(seconds: Long): String {
             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.Start),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (!task.isCorrection || task.canCorrect) Button(onClick = onStart, enabled = !task.status.isSubmitted && !submitting && !running) { Text(if (running) "正在做" else if (task.canCorrect) "开始改错" else "开始做") }
+            if (!task.isCorrection || task.canCorrect) Button(onClick = onStart, enabled = !task.status.isSubmitted && !submitting && !running) { Text(stringResource(if (running) R.string.status_running else if (task.canCorrect) R.string.task_start_correction else R.string.task_start)) }
             HomeworkLinkButton(task, onOpenVocabulary, enabled = !submitting, vocabularyPhotoRequired = vocabularyPhotoRequired)
             PdfAttachmentButtons(task)
             if (pianoPractice != null) {
                 FilledTonalButton(onClick = onPianoRecord, enabled = pianoPractice.cooldownSeconds == 0 && !task.status.isSubmitted && !submitting) {
-                    Text(if (pianoPractice.cooldownSeconds > 0) "已记 ${pianoPractice.count} 次 · ${pianoPractice.cooldownSeconds} 秒后可再记" else "🎹 练琴记一次（已记 ${pianoPractice.count} 次）")
+                    Text(if (pianoPractice.cooldownSeconds > 0) stringResource(R.string.piano_cooldown_format, pianoPractice.count, pianoPractice.cooldownSeconds) else stringResource(R.string.piano_record_format, pianoPractice.count))
                 }
             }
-            if (hasReview) OutlinedButton(onClick = onReview) { Text("查看批改结果") }
+            if (hasReview) OutlinedButton(onClick = onReview) { Text(stringResource(R.string.task_view_review)) }
             if (!vocabularyPhotoRequired && (!task.isCorrection || task.canCorrect)) FilledTonalButton(onClick = onFinish, enabled = !submitting) {
                 Icon(Icons.Outlined.CameraAlt, null)
                 Spacer(Modifier.width(8.dp))
-                Text(when {
-                    task.canCorrect -> "提交修改后的内容"
-                    task.type == HomeworkTaskType.PREVIEW -> "提交预习成果"
-                    else -> "完成并提交"
-                })
+                Text(stringResource(when {
+                    task.canCorrect -> R.string.task_submit_correction
+                    task.type == HomeworkTaskType.PREVIEW -> R.string.submit_preview_title
+                    else -> R.string.task_finish_submit
+                }))
             }
         }
     }
 }
 
 @Composable internal fun TaskStatusPill(status: TaskStatus) {
-    val (label, surface, content) = when (status) {
-        TaskStatus.OVERTIME -> Triple("⚠ 已超期", OverdueSurface, OverdueInk)
-        TaskStatus.RUNNING -> Triple("正在做", Color(0xFFFFF3CE), Ink)
-        TaskStatus.COMPLETED -> Triple("✓ 已完成", Leaf, Color(0xFF24733A))
-        TaskStatus.CORRECTED -> Triple("✓ 已改错", Leaf, Color(0xFF24733A))
-        TaskStatus.TODO -> Triple("待完成", TodoSurface, Primary)
-        TaskStatus.NEEDS_CORRECTION -> Triple("✎ 待改错", Color(0xFFFFF3CE), Ink)
+    val (labelRes, surface, content) = when (status) {
+        TaskStatus.OVERTIME -> Triple(R.string.pill_overdue, OverdueSurface, OverdueInk)
+        TaskStatus.RUNNING -> Triple(R.string.status_running, Color(0xFFFFF3CE), Ink)
+        TaskStatus.COMPLETED -> Triple(R.string.pill_completed, Leaf, Color(0xFF24733A))
+        TaskStatus.CORRECTED -> Triple(R.string.pill_corrected, Leaf, Color(0xFF24733A))
+        TaskStatus.TODO -> Triple(R.string.status_todo, TodoSurface, Primary)
+        TaskStatus.NEEDS_CORRECTION -> Triple(R.string.pill_needs_correction, Color(0xFFFFF3CE), Ink)
     }
     Surface(shape = RoundedCornerShape(10.dp), color = surface, contentColor = content) {
-        Text(label, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Text(stringResource(labelRes), modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp), fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }
 }

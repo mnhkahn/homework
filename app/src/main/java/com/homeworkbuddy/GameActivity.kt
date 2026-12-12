@@ -49,6 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -57,6 +59,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 class GameActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     private var microphoneRequest: PermissionRequest? = null
     private var microphonePromptActive = false
     private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -67,7 +73,7 @@ class GameActivity : ComponentActivity() {
             if (granted) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
             else {
                 request.deny()
-                Toast.makeText(this, "跟读需要麦克风权限，请在应用设置中允许后重试", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, R.string.game_mic_permission_denied, Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -107,11 +113,11 @@ class GameActivity : ComponentActivity() {
             if (homework) HomeworkLinks.isWebUrl(it) else isAllowedCyeamToolUrl(it)
         } ?: run {
             android.app.AlertDialog.Builder(this)
-                .setTitle("无法打开学习链接")
+                .setTitle(R.string.game_cannot_open_link_title)
                 .setMessage(learningPageErrorMessage(requestedUrl,
-                    if (homework) "作业链接格式无效，仅支持 HTTP 或 HTTPS 网页。"
-                    else "该地址不在内置学习工具允许范围内。"))
-                .setPositiveButton("返回作业") { _, _ -> finish() }
+                    if (homework) getString(R.string.game_invalid_homework_link)
+                    else getString(R.string.game_disallowed_tool_url)))
+                .setPositiveButton(R.string.back_to_homework) { _, _ -> finish() }
                 .setOnCancelListener { finish() }
                 .show()
             return
@@ -174,7 +180,7 @@ class GameActivity : ComponentActivity() {
 
         /** All assignment and review web links stay in the app-owned WebView. */
         fun openHomeworkLink(context: Context, url: String) {
-            require(HomeworkLinks.isWebUrl(url)) { "无效的作业链接" }
+            require(HomeworkLinks.isWebUrl(url)) { context.getString(R.string.game_invalid_link_short) }
             context.startActivity(homeworkIntent(context, url))
         }
 
@@ -189,12 +195,12 @@ class GameActivity : ComponentActivity() {
                 uri.path == "/ai/translate" && !uri.getQueryParameter("words").isNullOrBlank()
         }
 
-        fun titleFor(url: String): String = when (url) {
-            GAME_24_URL -> "24 点"
-            SUDOKU_URL -> "数独"
-            ARITHMETIC_URL -> "口算"
-            ENGLISH_READING_URL -> "英语跟读"
-            else -> if (Uri.parse(url).path == "/ai/translate") "背单词" else "学习应用"
+        fun titleFor(context: Context, url: String): String = when (url) {
+            GAME_24_URL -> context.getString(R.string.tool_game_24)
+            SUDOKU_URL -> context.getString(R.string.tool_sudoku)
+            ARITHMETIC_URL -> context.getString(R.string.tool_arithmetic)
+            ENGLISH_READING_URL -> context.getString(R.string.tool_english_reading)
+            else -> if (Uri.parse(url).path == "/ai/translate") context.getString(R.string.tool_vocabulary) else context.getString(R.string.tool_study_apps)
         }
     }
 }
@@ -225,10 +231,11 @@ private fun GameScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FilledTonalIconButton(onClick = goBack) {
-                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "返回学习应用")
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.game_back_to_study_apps))
                 }
+                val ctx = LocalContext.current
                 Text(
-                    if (homework) "作业链接" else GameActivity.titleFor(initialUrl),
+                    if (homework) stringResource(R.string.game_homework_link) else GameActivity.titleFor(ctx, initialUrl),
                     modifier = Modifier.padding(start = 14.dp),
                     fontSize = 24.sp,
                 )
@@ -240,7 +247,7 @@ private fun GameScreen(
                         reload()
                     }
                 }) {
-                    Icon(Icons.Outlined.Refresh, "刷新网页")
+                    Icon(Icons.Outlined.Refresh, stringResource(R.string.game_refresh_page))
                 }
             }
             AndroidView(
@@ -281,22 +288,22 @@ private fun GameScreen(
                                     else !request.url.isCyeamUrl()
                                 if (blocked && request.isForMainFrame) {
                                     pageError = learningPageErrorMessage(request.url.toString(),
-                                        if (homework && !HomeworkLinks.isWebUrl(request.url.toString())) "跳转地址无效或使用了不支持的协议，仅支持 HTTP 或 HTTPS 网页。"
-                                        else if (homework) "该跳转不在学习网站白名单中。允许的域名：${HomeworkLinks.studyAllowedHosts.joinToString("、")}（含子域名）。"
-                                        else "内置学习工具仅允许 HTTPS 的 cyeam.com 及其子域名。")
+                                        if (homework && !HomeworkLinks.isWebUrl(request.url.toString())) context.getString(R.string.game_nav_invalid_protocol)
+                                        else if (homework) context.getString(R.string.game_nav_not_allowlisted, HomeworkLinks.studyAllowedHosts.joinToString(context.getString(R.string.list_separator_comma)))
+                                        else context.getString(R.string.game_nav_cyeam_only))
                                 }
                                 return blocked
                             }
 
                             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                                 if (request.isForMainFrame) {
-                                    pageError = learningPageErrorMessage(request.url.toString(), "网页加载失败（错误码 ${error.errorCode}）：${error.description}")
+                                    pageError = learningPageErrorMessage(request.url.toString(), context.getString(R.string.game_page_load_error, error.errorCode, error.description))
                                 }
                             }
 
                             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
                                 if (request.isForMainFrame) {
-                                    pageError = learningPageErrorMessage(request.url.toString(), "网站返回 HTTP ${response.statusCode}。")
+                                    pageError = learningPageErrorMessage(request.url.toString(), context.getString(R.string.game_http_error, response.statusCode))
                                 }
                             }
 
@@ -304,7 +311,7 @@ private fun GameScreen(
                                 handler.cancel()
                                 // SSL callbacks include subresources; report only a page destination.
                                 if (error.url == view.url || error.url == view.originalUrl || error.url == initialUrl) {
-                                    pageError = learningPageErrorMessage(error.url, "HTTPS 证书验证失败（错误码 ${error.primaryError}）。")
+                                    pageError = learningPageErrorMessage(error.url, context.getString(R.string.game_ssl_error, error.primaryError))
                                 }
                             }
 
@@ -326,10 +333,10 @@ private fun GameScreen(
     pageError?.let { message ->
         AlertDialog(
             onDismissRequest = { pageError = null },
-            title = { Text("无法打开学习链接") },
+            title = { Text(stringResource(R.string.game_cannot_open_link_title)) },
             text = { Text(message) },
-            confirmButton = { TextButton(onClick = { pageError = null }) { Text("知道了") } },
-            dismissButton = { TextButton(onClick = finish) { Text("返回作业") } },
+            confirmButton = { TextButton(onClick = { pageError = null }) { Text(stringResource(R.string.got_it)) } },
+            dismissButton = { TextButton(onClick = finish) { Text(stringResource(R.string.back_to_homework)) } },
         )
     }
 

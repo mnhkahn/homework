@@ -14,6 +14,10 @@ import java.io.ByteArrayOutputStream
 
 /** Captures the current display without opening an Activity or changing the foreground app. */
 class ScreenCaptureService : AccessibilityService() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     override fun onServiceConnected() { instance = this }
     override fun onDestroy() {
         if (instance === this) instance = null

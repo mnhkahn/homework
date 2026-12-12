@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="zdc_cancel">取消</string>
+    <string name="zdc_auto">自動拍攝</string>
+    <string name="zdc_manual">手動拍攝</string>
+    <string name="zdc_document_orientation_hint">有標題的那一頭朝上</string>
+    <string name="zdc_image_read_failed">圖片讀取失敗</string>
+    <string name="zdc_photo_read_retry">照片讀取失敗，請重新拍攝</string>
+    <string name="zdc_photo_process_retry">無法處理照片，請重試</string>
+</resources>

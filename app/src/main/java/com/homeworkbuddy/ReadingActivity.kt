@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -28,6 +29,10 @@ internal fun readingSentences(text: String): List<String> = text.replace("\r\n",
     }.filter { it.isNotBlank() }.map { it.trim() }.toList()
 
 class ReadingActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val text = intent.getStringExtra("text").orEmpty()
@@ -83,7 +88,7 @@ private fun ReadingScreen(title: String, text: String, onExit: () -> Unit) {
     }
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(onClick = onExit) { Text("返回作业") }
+            TextButton(onClick = onExit) { Text(stringResource(R.string.back_to_homework)) }
             Text(title, style = MaterialTheme.typography.headlineSmall)
             LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 itemsIndexed(sentences) { index, sentence ->
@@ -104,15 +109,15 @@ private fun ReadingScreen(title: String, text: String, onExit: () -> Unit) {
                             translation?.let { Text(it, style = MaterialTheme.typography.titleLarge) }
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 FilledTonalButton(onClick = { playbackError = null; playing = index }, enabled = playing == null) {
-                                    Text(if (playing == index) "朗读中…" else "朗读")
+                                    Text(stringResource(if (playing == index) R.string.reading_playing else R.string.reading_play))
                                 }
                                 OutlinedButton(onClick = { translating = true }, enabled = !translating) {
-                                    Text(if (translating) "翻译中…" else if (translationError) "重试翻译" else "翻译")
+                                    Text(stringResource(if (translating) R.string.reading_translating else if (translationError) R.string.reading_retry_translate else R.string.reading_translate))
                                 }
                                 val source = audioSources.getOrNull(index)
                                 if (!source.isNullOrEmpty()) {
                                     val isSystem = source == ReadingAudioSource.SYSTEM.name
-                                    val label = if (isSystem) "系统语音" else "在线语音"
+                                    val label = stringResource(if (isSystem) R.string.reading_audio_system else R.string.reading_audio_online)
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Icon(if (isSystem) Icons.Outlined.Smartphone else Icons.Outlined.Cloud,
                                             contentDescription = label, modifier = Modifier.size(18.dp),
@@ -122,8 +127,8 @@ private fun ReadingScreen(title: String, text: String, onExit: () -> Unit) {
                                     }
                                 }
                             }
-                            if (translationError) Text("翻译暂时不可用，请联网后重试。", color = MaterialTheme.colorScheme.error)
-                            if (playbackError == index) Text("朗读失败，请重试。", color = MaterialTheme.colorScheme.error)
+                            if (translationError) Text(stringResource(R.string.reading_translate_error), color = MaterialTheme.colorScheme.error)
+                            if (playbackError == index) Text(stringResource(R.string.reading_play_error), color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }

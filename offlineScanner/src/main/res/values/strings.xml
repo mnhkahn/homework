@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <string name="zdc_cancel">取消</string>
-    <string name="zdc_auto">自动拍摄</string>
-    <string name="zdc_manual">手动拍摄</string>
-    <string name="zdc_document_orientation_hint">有标题的那头朝上</string>
+    <string name="zdc_cancel">Cancel</string>
+    <string name="zdc_auto">Auto</string>
+    <string name="zdc_manual">Manual</string>
+    <string name="zdc_document_orientation_hint">Keep the title side at the top</string>
+    <string name="zdc_image_read_failed">Failed to read image</string>
+    <string name="zdc_photo_read_retry">Failed to read photo, please retake</string>
+    <string name="zdc_photo_process_retry">Unable to process photo, please try again</string>
 </resources>

@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -40,7 +41,10 @@ internal fun HomeworkRequirement(taskId: String, text: String, modifier: Modifie
         try {
             if (initialization.await() != TextToSpeech.SUCCESS) return@LaunchedEffect
             if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@LaunchedEffect
-            if (speech.setLanguage(Locale.SIMPLIFIED_CHINESE) < TextToSpeech.LANG_AVAILABLE) return@LaunchedEffect
+            val locale = AppLocaleManager.getEffectiveLocale(context)
+            if (speech.setLanguage(locale) < TextToSpeech.LANG_AVAILABLE &&
+                speech.setLanguage(Locale.SIMPLIFIED_CHINESE) < TextToSpeech.LANG_AVAILABLE
+            ) return@LaunchedEffect
 
             text.chunked(TextToSpeech.getMaxSpeechInputLength()).forEachIndexed { index, part ->
                 val queueMode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
@@ -64,7 +68,7 @@ internal fun HomeworkRequirement(taskId: String, text: String, modifier: Modifie
             modifier = Modifier.heightIn(max = 144.dp).verticalScroll(rememberScrollState()).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text("作业要求", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+            Text(stringResource(R.string.homework_requirement_title), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
             HomeworkLinkedText(text, style = MaterialTheme.typography.titleMedium)
         }
     }

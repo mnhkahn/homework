@@ -194,7 +194,7 @@ internal class CameraScreenFragment: BaseFragment(), ScanSurfaceListener  {
         Thread {
             try {
                 val bitmap = android.graphics.BitmapFactory.decodeFile(activity.originalImageFile.absolutePath)
-                    ?: error("图片读取失败")
+                    ?: error(activity.getString(R.string.zdc_image_read_failed))
                 val upright = determineImageRotation(activity.originalImageFile, bitmap)
                 val cropped = try {
                     val quad = com.zynksoftware.documentscanner.common.utils.NeuralDocumentDetector.detect(activity.applicationContext, upright)
@@ -222,7 +222,7 @@ internal class CameraScreenFragment: BaseFragment(), ScanSurfaceListener  {
                 activity.runOnUiThread {
                     if (isAdded) {
                         hideProgressBar()
-                        android.widget.Toast.makeText(activity, "照片读取失败，请重新拍摄", android.widget.Toast.LENGTH_LONG).show()
+                        android.widget.Toast.makeText(activity, R.string.zdc_photo_read_retry, android.widget.Toast.LENGTH_LONG).show()
                         activity.recreate()
                     }
                 }

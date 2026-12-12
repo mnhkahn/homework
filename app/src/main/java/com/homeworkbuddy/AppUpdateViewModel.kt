@@ -51,7 +51,7 @@ class AppUpdateViewModel private constructor(application: Application) : Android
         if (running) return
         running = true
         viewModelScope.launch {
-            var operation = "检查更新"
+            var operation = context.getString(R.string.update_op_check)
             try {
                 var id = prefs.getLong("id", -1)
                 if (id >= 0 && prefs.getLong("versionCode", 0) <= BuildConfig.VERSION_CODE) { clearDownload(); id = -1 }
@@ -59,15 +59,15 @@ class AppUpdateViewModel private constructor(application: Application) : Android
                     clearDownload()
                     mutable.value = UpdateState(UpdateStage.CHECKING)
                     val update = AppUpdateClient.check()
-                    if (update == null) { mutable.value = UpdateState(message = "已是最新版本"); return@launch }
-                    operation = "下载更新"
+                    if (update == null) { mutable.value = UpdateState(message = context.getString(R.string.update_already_latest)); return@launch }
+                    operation = context.getString(R.string.update_op_download)
                     withContext(Dispatchers.IO) {
                         val directory = checkNotNull(apk.parentFile)
-                        check(directory.isDirectory || directory.mkdirs()) { "无法创建更新下载目录" }
+                        check(directory.isDirectory || directory.mkdirs()) { context.getString(R.string.update_mkdir_failed) }
                     }
                     val request = DownloadManager.Request(Uri.parse(update.downloadUrl))
-                        .setTitle("作业小伙伴 ${update.versionName}")
-                        .setDescription("正在下载更新，下载完成后可安装")
+                        .setTitle(context.getString(R.string.update_download_title, update.versionName))
+                        .setDescription(context.getString(R.string.update_download_desc))
                         .setMimeType("application/vnd.android.package-archive")
                         .setAllowedOverMetered(false)
                         .setAllowedOverRoaming(false)
@@ -78,12 +78,12 @@ class AppUpdateViewModel private constructor(application: Application) : Android
                         .putString("versionName", update.versionName)
                         .putLong("size", update.sizeBytes).apply()
                 }
-                operation = "下载更新"
+                operation = context.getString(R.string.update_op_download)
                 val current = UpdateState(UpdateStage.DOWNLOADING, prefs.getString("versionName", "").orEmpty(), id = id)
                 while (true) {
                     val snapshot = withContext(Dispatchers.IO) {
                         downloads.query(DownloadManager.Query().setFilterById(id)).use { c ->
-                            check(c.moveToFirst()) { "下载任务已移除，请重试" }
+                            check(c.moveToFirst()) { context.getString(R.string.update_task_removed) }
                             Triple(c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)),
                                 c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
                                 c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON)))
@@ -91,14 +91,14 @@ class AppUpdateViewModel private constructor(application: Application) : Android
                     }
                     when (snapshot.first) {
                         DownloadManager.STATUS_SUCCESSFUL -> {
-                            operation = "安装包校验"
+                            operation = context.getString(R.string.update_op_verify)
                             withContext(Dispatchers.IO) { verifyApk() }
-                            mutable.value = current.copy(stage = UpdateStage.READY, progress = 1f, message = "下载完成，可以安装")
+                            mutable.value = current.copy(stage = UpdateStage.READY, progress = 1f, message = context.getString(R.string.update_download_ready))
                             break
                         }
-                        DownloadManager.STATUS_FAILED -> error("下载失败或链接已过期，请重试获取新地址")
+                        DownloadManager.STATUS_FAILED -> error(context.getString(R.string.update_download_failed))
                         else -> mutable.value = current.copy(progress = (snapshot.second.toFloat() / prefs.getLong("size", 1)).coerceIn(0f, 1f),
-                            message = if (snapshot.first == DownloadManager.STATUS_PAUSED) "等待 Wi-Fi 或网络恢复" else "正在后台下载（仅使用非计费网络）")
+                            message = context.getString(if (snapshot.first == DownloadManager.STATUS_PAUSED) R.string.update_waiting_wifi else R.string.update_downloading_bg))
                     }
                     delay(1000)
                 }
@@ -107,9 +107,9 @@ class AppUpdateViewModel private constructor(application: Application) : Android
             } catch (error: Exception) {
                 val message = when (error) {
                     is AppUpdateCheckException -> error.message!!
-                    is java.net.SocketTimeoutException -> "$operation 超时，请检查网络后重试"
-                    is java.net.UnknownHostException -> "$operation 失败，无法连接服务器，请检查网络后重试"
-                    else -> "$operation 失败，请重试"
+                    is java.net.SocketTimeoutException -> context.getString(R.string.update_op_timeout, operation)
+                    is java.net.UnknownHostException -> context.getString(R.string.update_op_no_network, operation)
+                    else -> context.getString(R.string.update_op_failed, operation)
                 }
                 mutable.value = mutable.value.copy(stage = UpdateStage.FAILED, message = message)
             } finally { running = false }
@@ -118,16 +118,16 @@ class AppUpdateViewModel private constructor(application: Application) : Android
 
     @Suppress("DEPRECATION")
     private fun verifyApk() {
-        check(apk.isFile && apk.length() == prefs.getLong("size", -1)) { "安装包不完整" }
+        check(apk.isFile && apk.length() == prefs.getLong("size", -1)) { context.getString(R.string.update_apk_incomplete) }
         val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
         val pm = context.packageManager
-        val downloaded = checkNotNull(pm.getPackageArchiveInfo(apk.absolutePath, flags)) { "安装包无法读取" }
+        val downloaded = checkNotNull(pm.getPackageArchiveInfo(apk.absolutePath, flags)) { context.getString(R.string.update_apk_unreadable) }
         val installed = pm.getPackageInfo(context.packageName, flags)
         val code = if (Build.VERSION.SDK_INT >= 28) downloaded.longVersionCode else downloaded.versionCode.toLong()
-        check(downloaded.packageName == context.packageName && code == prefs.getLong("versionCode", -1) && code > BuildConfig.VERSION_CODE) { "安装包版本不匹配" }
+        check(downloaded.packageName == context.packageName && code == prefs.getLong("versionCode", -1) && code > BuildConfig.VERSION_CODE) { context.getString(R.string.update_apk_version_mismatch) }
         val incoming = if (Build.VERSION.SDK_INT >= 28) downloaded.signingInfo?.apkContentsSigners else downloaded.signatures
         val existing = if (Build.VERSION.SDK_INT >= 28) installed.signingInfo?.apkContentsSigners else installed.signatures
-        check(!incoming.isNullOrEmpty() && !existing.isNullOrEmpty() && incoming.toSet() == existing.toSet()) { "安装包签名不匹配" }
+        check(!incoming.isNullOrEmpty() && !existing.isNullOrEmpty() && incoming.toSet() == existing.toSet()) { context.getString(R.string.update_apk_signature_mismatch) }
     }
 
     fun installIntent(): Intent {

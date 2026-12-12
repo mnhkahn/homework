@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,12 +75,12 @@ internal fun HeadPosePanel(available: Boolean, modifier: Modifier = Modifier) {
     }
     LaunchedEffect(Unit) { while (true) { now = SystemClock.elapsedRealtime(); delay(500) } }
     LaunchedEffect(resumed, available, permitted, busy, limits) {
-        state = HeadPoseState(when {
-            !permitted -> "需要相机权限"
-            busy || !available -> "相机用于拍照或共享，检测暂停"
-            !resumed -> "检测暂停"
-            else -> "正在启动前置相机"
-        })
+        state = HeadPoseState(context.getString(when {
+            !permitted -> R.string.pose_panel_need_permission
+            busy || !available -> R.string.pose_panel_camera_busy
+            !resumed -> R.string.pose_panel_paused
+            else -> R.string.pose_panel_starting
+        }))
         baseline = null
         if (!resumed || !available || !permitted || busy) return@LaunchedEffect
         while (isActive) {
@@ -147,14 +148,14 @@ internal fun HeadPosePanel(available: Boolean, modifier: Modifier = Modifier) {
     Surface(
         color = if (visibleWarnings.isEmpty()) LocalHomeColors.current.sky else Color(0xFFFFE8E6),
         shape = RoundedCornerShape(16.dp),
-        modifier = modifier.clickable(enabled = !permitted, onClickLabel = "允许使用相机") {
+        modifier = modifier.clickable(enabled = !permitted, onClickLabel = stringResource(R.string.pose_panel_allow_camera)) {
             permission.launch(Manifest.permission.CAMERA)
         },
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            PoseMetric("仰角", reading?.pitch?.let { String.format(Locale.CHINA, "%+.0f°", it) } ?: "—", pitchWarning)
-            PoseMetric("左右转角", reading?.yaw?.let { String.format(Locale.CHINA, "%+.0f°", it) } ?: "—", yawWarning)
-            PoseMetric("相对距离", distance?.let { String.format(Locale.CHINA, "%.2f×", it) } ?: "—", distanceWarning)
+            PoseMetric(stringResource(R.string.pose_metric_pitch), reading?.pitch?.let { String.format(Locale.US, "%+.0f°", it) } ?: "—", pitchWarning)
+            PoseMetric(stringResource(R.string.pose_metric_yaw), reading?.yaw?.let { String.format(Locale.US, "%+.0f°", it) } ?: "—", yawWarning)
+            PoseMetric(stringResource(R.string.pose_metric_distance), distance?.let { String.format(Locale.US, "%.2f×", it) } ?: "—", distanceWarning)
         }
     }
 }

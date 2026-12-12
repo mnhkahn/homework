@@ -1,5 +1,6 @@
 package com.homeworkbuddy
 
+import androidx.annotation.StringRes
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -48,12 +49,17 @@ internal enum class HomeworkTableGroup {
     RUNNING, PENDING, SUBMITTED,
 }
 
-internal enum class HomeworkTableSection(val label: String) {
-    TODO("待完成"), CORRECTION("待改错"), SUBMITTED("做完"),
+internal enum class HomeworkTableSection(val label: String, @StringRes val labelRes: Int) {
+    TODO("待完成", R.string.status_todo),
+    CORRECTION("待改错", R.string.status_needs_correction),
+    SUBMITTED("做完", R.string.table_section_submitted),
 }
 
-internal enum class TaskProgressFilter(val label: String) {
-    ALL("全部进度"), UNFINISHED("未完成"), RUNNING("正在做"), SUBMITTED("已提交");
+internal enum class TaskProgressFilter(val label: String, @StringRes val labelRes: Int) {
+    ALL("全部进度", R.string.table_filter_all_progress),
+    UNFINISHED("未完成", R.string.table_filter_unfinished),
+    RUNNING("正在做", R.string.table_filter_running),
+    SUBMITTED("已提交", R.string.table_filter_submitted);
 
     fun includes(group: HomeworkTableGroup): Boolean = when (this) {
         ALL -> true

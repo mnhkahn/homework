@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="zdc_cancel">キャンセル</string>
+    <string name="zdc_auto">自動撮影</string>
+    <string name="zdc_manual">手動撮影</string>
+    <string name="zdc_document_orientation_hint">タイトル側を上にしてください</string>
+    <string name="zdc_image_read_failed">画像の読み込みに失敗しました</string>
+    <string name="zdc_photo_read_retry">写真の読み込みに失敗しました。撮り直してください</string>
+    <string name="zdc_photo_process_retry">写真を処理できませんでした。もう一度お試しください</string>
+</resources>

@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -81,10 +82,10 @@ internal fun HomeworkPhotoPreviewDialog(
         ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("检查作业照片", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    TextButton(onClick = onCancel, enabled = !submitting) { Text("取消提交") }
+                    Text(stringResource(R.string.photo_preview_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = onCancel, enabled = !submitting) { Text(stringResource(R.string.photo_preview_cancel_submit)) }
                 }
-                Text("先检查文字是否清楚、内容是否完整。双指可放大，放大后可拖动查看。")
+                Text(stringResource(R.string.photo_preview_hint))
                 HorizontalPager(
                     state = pager,
                     key = { photos[it] },
@@ -94,7 +95,7 @@ internal fun HomeworkPhotoPreviewDialog(
                     val uri = photos[page]
                     PendingPhotoPreview(
                         uri = uri,
-                        description = "第 ${page + 1} 张作业照片，可双指放大查看",
+                        description = stringResource(R.string.photo_preview_image_desc, page + 1),
                         imageModifier = Modifier.fillMaxSize()
                             .transformable(transform, canPan = { scale > 1f }, enabled = page == pager.currentPage)
                             .graphicsLayer {
@@ -110,30 +111,30 @@ internal fun HomeworkPhotoPreviewDialog(
                     TextButton(
                         onClick = { scope.launch { pager.scrollToPage(pager.currentPage - 1) } },
                         enabled = pager.currentPage > 0 && !pager.isScrollInProgress,
-                    ) { Text("上一张") }
-                    Text("第 ${(pager.currentPage + 1).coerceAtMost(photos.size)} / ${photos.size} 张")
-                    TextButton(onClick = { scale = 1f; offset = Offset.Zero }, enabled = scale > 1f) { Text("还原") }
+                    ) { Text(stringResource(R.string.photo_preview_prev)) }
+                    Text(stringResource(R.string.photo_preview_counter, (pager.currentPage + 1).coerceAtMost(photos.size), photos.size))
+                    TextButton(onClick = { scale = 1f; offset = Offset.Zero }, enabled = scale > 1f) { Text(stringResource(R.string.photo_preview_reset_zoom)) }
                     TextButton(
                         onClick = { scope.launch { pager.scrollToPage(pager.currentPage + 1) } },
                         enabled = pager.currentPage < photos.lastIndex && !pager.isScrollInProgress,
-                    ) { Text("下一张") }
+                    ) { Text(stringResource(R.string.photo_preview_next)) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { onRetakePhoto(pager.currentPage) },
                         enabled = !submitting && current != null && !pager.isScrollInProgress,
                         modifier = Modifier.weight(1f),
-                    ) { Text("重拍这张") }
+                    ) { Text(stringResource(R.string.photo_preview_retake)) }
                     OutlinedButton(
                         onClick = { onRemovePhoto(pager.currentPage) },
                         enabled = !submitting && current != null && !pager.isScrollInProgress,
                         modifier = Modifier.weight(1f),
-                    ) { Text("删除这张") }
+                    ) { Text(stringResource(R.string.photo_preview_delete)) }
                     OutlinedButton(
                         onClick = onAddPhoto,
                         enabled = !submitting && photos.size < maxPhotos,
                         modifier = Modifier.weight(1f),
-                    ) { Text("再拍一张") }
+                    ) { Text(stringResource(R.string.photo_preview_add_more)) }
                 }
                 Button(
                     onClick = onSubmit,
@@ -143,8 +144,8 @@ internal fun HomeworkPhotoPreviewDialog(
                     if (submitting) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("正在上传…")
-                    } else Text("照片清楚，上传并完成")
+                        Text(stringResource(R.string.photo_preview_uploading))
+                    } else Text(stringResource(R.string.photo_preview_confirm_upload))
                 }
             }
         }
@@ -174,8 +175,8 @@ private fun PendingPhotoPreview(uri: Uri, description: String, imageModifier: Mo
         if (!state.finished) CircularProgressIndicator()
         else if (state.bitmap == null) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("照片预览失败，请重新加载或重拍。", color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { onReady(false); reload++ }) { Text("重新加载") }
+                Text(stringResource(R.string.photo_preview_load_failed), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = { onReady(false); reload++ }) { Text(stringResource(R.string.photo_preview_reload)) }
             }
         }
     }

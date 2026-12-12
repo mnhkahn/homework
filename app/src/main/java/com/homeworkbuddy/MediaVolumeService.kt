@@ -10,6 +10,10 @@ import androidx.core.content.ContextCompat
 
 /** Keeps the managed tablet audible even outside a study session. */
 class MediaVolumeService : Service() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
+    }
+
     private val handler = Handler(Looper.getMainLooper())
     private val volumeChecker = object : Runnable {
         override fun run() {
