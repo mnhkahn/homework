@@ -160,6 +160,12 @@
     <string name="kiosk_no_open_history">아직 상세 시간 기록이 없습니다. 이전 버전에서는 일일 횟수만 기록했습니다.</string>
     <string name="kiosk_open_usage_access">사용 정보 접근 켜기</string>
     <string name="kiosk_recent_open_history">최근 임시 해제 기록</string>
+    <string name="kiosk_remove_owner_button">Device Owner 권한 해제</string>
+    <string name="kiosk_remove_owner_confirm">이 작업은 태블릿에서 되돌릴 수 없습니다. 학습 잠금을 다시 사용하려면 컴퓨터에서 adb 명령을 다시 실행해야 합니다. 해제할까요?</string>
+    <string name="kiosk_remove_owner_desc">정지된 앱과 시스템 홈을 복원하고, 시스템 설정에서 일반적인 방법으로 앱을 삭제할 수 있게 됩니다.</string>
+    <string name="kiosk_remove_owner_failed">기기 관리 해제에 실패했습니다. 태블릿을 다시 시작한 후 재시도하세요.</string>
+    <string name="kiosk_remove_owner_done">기기 관리 권한이 해제되었습니다. 이제 시스템 설정에서 앱을 삭제할 수 있습니다.</string>
+    <string name="kiosk_remove_owner_title">기기 관리 해제</string>
     <string name="kiosk_schedule_invalid">시간 형식이 올바르지 않습니다</string>
     <string name="kiosk_schedule_saved">시간이 저장되어 즉시 적용되었습니다</string>
     <string name="kiosk_screenshot_connected">스크린샷 서비스 연결됨</string>

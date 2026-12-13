@@ -160,6 +160,12 @@
     <string name="kiosk_no_open_history">暂无时间明细；更新前只记录了每日次数。</string>
     <string name="kiosk_open_usage_access">去开启使用情况访问</string>
     <string name="kiosk_recent_open_history">最近临时开放记录</string>
+    <string name="kiosk_remove_owner_button">解除设备管理员权限</string>
+    <string name="kiosk_remove_owner_confirm">此操作无法在平板上撤销。以后想再用学习锁定，需要重新连接电脑执行 adb 命令。确定解除吗？</string>
+    <string name="kiosk_remove_owner_desc">恢复被冻结的应用和系统桌面，之后可以在系统设置中正常卸载本应用。</string>
+    <string name="kiosk_remove_owner_failed">解除设备管理失败，请重启平板后再试。</string>
+    <string name="kiosk_remove_owner_done">已解除设备管理权限，现在可以在系统设置中卸载本应用。</string>
+    <string name="kiosk_remove_owner_title">移除设备管理</string>
     <string name="kiosk_schedule_invalid">时间格式不正确</string>
     <string name="kiosk_schedule_saved">时间已保存并立即生效</string>
     <string name="kiosk_screenshot_connected">屏幕截图服务已连接</string>

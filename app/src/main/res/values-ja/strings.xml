@@ -160,6 +160,12 @@
     <string name="kiosk_no_open_history">時刻の詳細履歴はまだありません（以前は回数のみ記録）。</string>
     <string name="kiosk_open_usage_access">使用状況へのアクセスを開く</string>
     <string name="kiosk_recent_open_history">最近の一時解除履歴</string>
+    <string name="kiosk_remove_owner_button">Device Owner 権限を解除</string>
+    <string name="kiosk_remove_owner_confirm">この操作はタブレット上で元に戻せません。再び学習ロックを使うには、パソコンで adb コマンドを再実行する必要があります。解除しますか？</string>
+    <string name="kiosk_remove_owner_desc">凍結されたアプリとシステムホームを復元し、システム設定から通常どおりアンインストールできるようになります。</string>
+    <string name="kiosk_remove_owner_failed">デバイス管理を解除できませんでした。タブレットを再起動してからもう一度お試しください。</string>
+    <string name="kiosk_remove_owner_done">デバイス管理権限を解除しました。システム設定からアンインストールできます。</string>
+    <string name="kiosk_remove_owner_title">デバイス管理を解除</string>
     <string name="kiosk_schedule_invalid">時刻の形式が正しくありません</string>
     <string name="kiosk_schedule_saved">時間を保存して適用しました</string>
     <string name="kiosk_screenshot_connected">スクリーンショットサービス接続済み</string>

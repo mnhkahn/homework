@@ -343,6 +343,22 @@ class KioskPolicy(private val context: Context) {
         releaseLockTask(activity)
     }
 
+    /** Restore the ordinary tablet first, then drop the owner-only policies. */
+    fun removeDeviceOwner(activity: Activity? = null): Boolean {
+        if (!isDeviceOwner) return true
+        exitStudyMode(activity)
+        context.stopService(Intent(context, MediaVolumeService::class.java))
+        if (context.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED) {
+            Settings.Global.putInt(context.contentResolver, Settings.Global.STAY_ON_WHILE_PLUGGED_IN, 0)
+        }
+        // clearDeviceOwnerApp covers Android 13 and below; Android 14+ deprecates
+        // it and expects owners to drop management via removeActiveAdmin instead.
+        @Suppress("DEPRECATION")
+        runCatching { dpm.clearDeviceOwnerApp(context.packageName) }
+        runCatching { dpm.removeActiveAdmin(admin) }
+        return !isDeviceOwner
+    }
+
     fun openStudyLauncher() {
         // This is also the child's shortcut shelf outside study time.  Only
         // apply Lock Task restrictions while the study policy is active.

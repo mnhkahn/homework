@@ -160,6 +160,12 @@
     <string name="kiosk_no_open_history">暫無時間明細；更新前只記錄了每日次數。</string>
     <string name="kiosk_open_usage_access">前往開啟使用情況存取</string>
     <string name="kiosk_recent_open_history">最近臨時開放記錄</string>
+    <string name="kiosk_remove_owner_button">解除裝置管理員權限</string>
+    <string name="kiosk_remove_owner_confirm">此操作無法在平板上復原。之後想再用學習鎖定，需要重新連接電腦執行 adb 指令。確定解除嗎？</string>
+    <string name="kiosk_remove_owner_desc">恢復被凍結的應用程式與系統桌面，之後可以在系統設定中正常解除安裝本應用程式。</string>
+    <string name="kiosk_remove_owner_failed">解除裝置管理失敗，請重新啟動平板後再試。</string>
+    <string name="kiosk_remove_owner_done">已解除裝置管理權限，現在可以在系統設定中解除安裝本應用程式。</string>
+    <string name="kiosk_remove_owner_title">移除裝置管理</string>
     <string name="kiosk_schedule_invalid">時間格式不正確</string>
     <string name="kiosk_schedule_saved">時間已儲存並立即生效</string>
     <string name="kiosk_screenshot_connected">螢幕截圖服務已連線</string>

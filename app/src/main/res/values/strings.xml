@@ -160,6 +160,12 @@
     <string name="kiosk_no_open_history">No detailed timestamps yet; earlier versions only recorded daily counts.</string>
     <string name="kiosk_open_usage_access">Enable Usage Access</string>
     <string name="kiosk_recent_open_history">Recent Temporary Access Log</string>
+    <string name="kiosk_remove_owner_button">Remove Device Owner Permission</string>
+    <string name="kiosk_remove_owner_confirm">This cannot be undone on the tablet. To use study lock again, a computer must rerun the adb command. Remove device management now?</string>
+    <string name="kiosk_remove_owner_desc">Restores suspended apps and the system home screen, then allows normal uninstall from system settings.</string>
+    <string name="kiosk_remove_owner_failed">Could not remove device management. Restart the tablet and try again.</string>
+    <string name="kiosk_remove_owner_done">Device management removed. You can now uninstall this app from system settings.</string>
+    <string name="kiosk_remove_owner_title">Remove Device Management</string>
     <string name="kiosk_schedule_invalid">Invalid time format</string>
     <string name="kiosk_schedule_saved">Schedule saved and applied</string>
     <string name="kiosk_screenshot_connected">Screenshot service connected</string>

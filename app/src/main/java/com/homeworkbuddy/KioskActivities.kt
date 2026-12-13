@@ -74,6 +74,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ManageSearch
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Calculate
@@ -291,6 +292,7 @@ private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
     val policy = remember { KioskPolicy(activity) }
     var showAppSelection by remember { mutableStateOf(false) }
     var showOpenVerification by remember { mutableStateOf(false) }
+    var showRemoveOwner by remember { mutableStateOf(false) }
     var startHour by remember { mutableStateOf((policy.startMinutes / 60).toString()) }
     var startMinute by remember { mutableStateOf((policy.startMinutes % 60).toString()) }
     var endHour by remember { mutableStateOf((policy.endMinutes / 60).toString()) }
@@ -312,6 +314,21 @@ private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
         openHistoryRevision++
         message = activity.getString(R.string.kiosk_temp_open_entered, policy.temporaryOpenCountToday)
     })
+
+    if (showRemoveOwner) AlertDialog(
+        onDismissRequest = { showRemoveOwner = false },
+        title = { Text(stringResource(R.string.kiosk_remove_owner_title)) },
+        text = { Text(stringResource(R.string.kiosk_remove_owner_confirm)) },
+        confirmButton = {
+            TextButton(onClick = {
+                showRemoveOwner = false
+                val removed = policy.removeDeviceOwner(activity)
+                openHistoryRevision++
+                message = activity.getString(if (removed) R.string.kiosk_remove_owner_done else R.string.kiosk_remove_owner_failed)
+            }) { Text(stringResource(R.string.kiosk_remove_owner_button), color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = { showRemoveOwner = false }) { Text(stringResource(R.string.cancel)) } },
+    )
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 28.dp), contentPadding = PaddingValues(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
@@ -343,6 +360,17 @@ private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
                     Spacer(Modifier.height(8.dp))
                     Text("adb shell dpm set-device-owner --user 0 com.homeworkbuddy/.HomeworkDeviceAdminReceiver", fontSize = 13.sp)
                     Text(stringResource(R.string.kiosk_adb_hint_footer), modifier = Modifier.padding(top = 8.dp))
+                }
+            }
+        }
+        if (policy.isDeviceOwner) item {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF3CE))) {
+                Column(Modifier.padding(18.dp)) {
+                    Text(stringResource(R.string.kiosk_remove_owner_title), fontWeight = FontWeight.Medium)
+                    Text(stringResource(R.string.kiosk_remove_owner_desc), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                    OutlinedButton(onClick = { showRemoveOwner = true }, modifier = Modifier.padding(top = 10.dp)) {
+                        Icon(Icons.Outlined.AdminPanelSettings, null); Spacer(Modifier.size(7.dp)); Text(stringResource(R.string.kiosk_remove_owner_button))
+                    }
                 }
             }
         }
