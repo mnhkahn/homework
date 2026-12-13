@@ -21,6 +21,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 package com.zynksoftware.documentscanner.ui.components.scansurface
 
 import android.content.Context
+import android.media.MediaActionSound
 import android.os.CountDownTimer
 import android.util.AttributeSet
 import android.util.Log
@@ -74,6 +75,7 @@ internal class ScanSurfaceView : FrameLayout {
     lateinit var originalImageFile: File
 
     private var autoCaptureTimer: CountDownTimer? = null
+    private val shutterSound = MediaActionSound()
     private var millisLeft = 0L
     private var isAutoCaptureScheduled = false
     @Volatile private var isCapturing = false
@@ -315,6 +317,7 @@ internal class ScanSurfaceView : FrameLayout {
 
     private fun scheduleAutoCapture() {
         isAutoCaptureScheduled = true
+        shutterSound.play(MediaActionSound.SHUTTER_CLICK)
         millisLeft = 0L
         autoCaptureTimer = object : CountDownTimer(AUTO_CAPTURE_HOLD_MS, 100) {
             override fun onTick(millisUntilFinished: Long) {
