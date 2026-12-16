@@ -79,10 +79,15 @@ class HomeworkCacheStore(context: Context) {
         }
     }
 
-    internal fun decode(value: JSONObject): HomeworkTask = HomeworkTask(
-        id = value.getString("id"),
-        subject = value.optString("subject", "作业"),
-        title = value.optString("title", "作业"),
+    internal fun decode(value: JSONObject): HomeworkTask {
+        val description = value.optString("description").ifBlank { null }
+        val subject = value.optString("subject").takeIf { it.isNotBlank() && it != "作业" }
+            ?: description?.let(HomeworkTaskDetails::subject)
+            ?: "作业"
+        return HomeworkTask(
+            id = value.getString("id"),
+            subject = subject,
+            title = value.optString("title", "作业"),
         estimatedMinutes = value.optInt("estimated_minutes", 20),
         deadline = LocalTime.parse(value.getString("deadline")),
         status = value.optString("status").let { runCatching { TaskStatus.valueOf(it) }.getOrDefault(TaskStatus.TODO) },
@@ -103,9 +108,9 @@ class HomeworkCacheStore(context: Context) {
         type = value.optString("type").let { runCatching { HomeworkTaskType.valueOf(it) }.getOrDefault(HomeworkTaskType.NORMAL) },
         task = value.optString("task").ifBlank { null },
         link = value.optString("link").ifBlank { null },
-        description = value.optString("description").ifBlank { null },
+        description = description,
         requirements = value.optString("requirements").ifBlank { null }
-            ?: value.optString("description").takeIf(String::isNotBlank)?.let(HomeworkTaskDetails::requirements),
+            ?: description?.let(HomeworkTaskDetails::requirements),
         isCorrection = value.optBoolean("is_correction"),
         gradeResult = HomeworkGradeResult.parse(value.optString("grade_result")),
         scheduledStartEpochSeconds = value.optLong("scheduled_start").takeIf { it > 0 },
@@ -130,5 +135,6 @@ class HomeworkCacheStore(context: Context) {
             } else task
             else -> task
         }
+    }
     }
 }

@@ -452,8 +452,6 @@ class HomeworkApi(private val context: Context) {
         completedAt: Long?,
         tableCard: HomeworkTableCard? = null,
     ): HomeworkTask {
-        val subject = item.optJSONArray("labels")?.optJSONObject(0)?.optString("name")
-            ?.takeIf { it.isNotBlank() } ?: "作业"
         val attachments = item.optJSONArray("attachments")?.let { array ->
             (0 until array.length()).mapNotNull { index ->
                 val value = array.optJSONObject(index) ?: return@mapNotNull null
@@ -465,6 +463,9 @@ class HomeworkApi(private val context: Context) {
         }.orEmpty()
         val description = homeworkDescriptionText(item.optString("desc"))
         val details = HomeworkTaskDetails.fromDescription(description)
+        val subject = HomeworkTaskDetails.subject(description)
+            ?: item.optJSONArray("labels")?.optJSONObject(0)?.optString("name")?.takeIf { it.isNotBlank() }
+            ?: "作业"
         return HomeworkTask(
             item.getString("id"), subject, item.getString("name"), homeworkMinutes(description),
             deadline.toLocalTime(), status,

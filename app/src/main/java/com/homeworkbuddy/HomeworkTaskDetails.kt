@@ -22,8 +22,9 @@ data class HomeworkTaskDetails(
         private val translationLinkLine = Regex("(?im)^[\\t ]*翻译链接[\\t ]*[:：][\\t ]*(\\S+)[\\t ]*$")
         private val homeworkLinkLine = Regex("(?im)^[\\t ]*(?:link|链接|作业链接)[\\t ]*[:：][\\t ]*(\\S+)[\\t ]*$")
         private val durationLine = Regex("(?im)^\\s*预计用时\\s*[:：].*$")
+        private val subjectLine = Regex("(?im)^[\\t ]*(?:学科|subject)[\\t ]*[:：][\\t ]*(.*?)[\\t ]*$")
         private val requirementsBlock = Regex(
-            """(?im)^[ \t]*作业要求[ \t]*[:：][ \t]*(.*(?:\r?\n(?![ \t]*(?:$|(?:作业类型|类型|作业内容|背单词|读单词|(?:作业|翻译|阅读英语|背单词)?链接|预计用时|打分结果|预习要求|type|task|link|preview_requirements)[ \t]*[:：])).*)*)""",
+            """(?im)^[ \t]*作业要求[ \t]*[:：][ \t]*(.*(?:\r?\n(?![ \t]*(?:$|(?:学科|作业类型|类型|作业内容|背单词|读单词|(?:作业|翻译|阅读英语|背单词)?链接|预计用时|打分结果|预习要求|subject|type|task|link|preview_requirements)[ \t]*[:：])).*)*)""",
         )
         private val vocabulary = Regex("^[A-Za-z]+(?:['’-][A-Za-z]+)*(?: +[A-Za-z]+(?:['’-][A-Za-z]+)*)*$")
         private val vocabularyAnnotation = Regex("\\(([^()]*)\\)|（([^（）]*)）")
@@ -98,6 +99,49 @@ data class HomeworkTaskDetails(
             return text.trim().ifBlank { null }
         }
 
+        internal fun subject(description: String): String? {
+            val trimmed = description.trim()
+            if (trimmed.isEmpty()) return null
+            val json = runCatching { JSONObject(trimmed) }.getOrNull()
+            if (json != null) return normalizeSubject(json.opt("subject") as? String)
+            val metadata = description.substringBefore("英语原文：").substringBefore("英语原文:")
+            return subjectLine.findAll(metadata)
+                .mapNotNull { normalizeSubject(it.groupValues[1]) }
+                .firstOrNull()
+        }
+
+        internal fun normalizeSubject(value: String?): String? {
+            val trimmed = value?.trim()?.takeIf(String::isNotEmpty) ?: return null
+            return canonicalSubjects[trimmed.lowercase()] ?: trimmed
+        }
+
+        internal fun isCanonicalSubject(value: String?): Boolean {
+            val trimmed = value?.trim()?.takeIf(String::isNotEmpty) ?: return false
+            return trimmed.lowercase() in canonicalSubjects
+        }
+
+        private val canonicalSubjects = mapOf(
+            "chinese" to "语文", "语文" to "语文",
+            "math" to "数学", "mathematics" to "数学", "数学" to "数学",
+            "english" to "英语", "英语" to "英语",
+            "physics" to "物理", "物理" to "物理",
+            "chemistry" to "化学", "化学" to "化学",
+            "biology" to "生物", "生物" to "生物",
+            "history" to "历史", "历史" to "历史",
+            "geography" to "地理", "地理" to "地理",
+            "politics" to "政治", "政治" to "政治", "道法" to "政治", "道德与法治" to "政治", "思想政治" to "政治",
+            "science" to "科学", "科学" to "科学",
+            "pe" to "体育", "sports" to "体育", "体育" to "体育", "体育与健康" to "体育",
+            "music" to "音乐", "音乐" to "音乐",
+            "art" to "美术", "美术" to "美术",
+            "it" to "信息技术", "info_tech" to "信息技术", "info-tech" to "信息技术",
+            "information_technology" to "信息技术", "information-technology" to "信息技术",
+            "信息技术" to "信息技术", "信息科技" to "信息技术",
+            "general_tech" to "通用技术", "general-tech" to "通用技术", "通用技术" to "通用技术",
+            "summary" to "总结", "总结" to "总结",
+            "other" to "其他", "其他" to "其他", "其它" to "其他",
+        )
+
         internal fun requirements(description: String): String? {
             val json = runCatching { JSONObject(description.trim()) }.getOrNull()
             val value = if (json != null) json.opt("requirements") as? String
@@ -148,6 +192,7 @@ data class HomeworkTaskDetails(
         }
 
         private fun String.withoutMetadata(): String = durationLine.replace(this, "")
+            .let { subjectLine.replace(it, "") }
             .let { typeLine.replace(it, "") }
             .let { wordLine.replace(it, "") }
             .let { translationLinkLine.replace(it, "") }

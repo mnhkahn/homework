@@ -2347,7 +2347,7 @@ private fun formatStudyDuration(context: Context, seconds: Long): String {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (task.subject != "作业") Text(task.subject, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (task.subject != "作业") AssistChip(onClick = {}, label = { Text(task.subject) })
                 TaskStatusPill(task.status)
             }
             Text(stringResource(R.string.deadline_time_format, task.deadline.format(DateTimeFormatter.ofPattern("HH:mm"))), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)

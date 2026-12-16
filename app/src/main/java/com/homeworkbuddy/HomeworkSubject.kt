@@ -13,6 +13,13 @@ internal enum class HomeworkSubject(val label: String, @StringRes val labelRes: 
         private val explicitSubject = Regex("语文|数学|英语|体育")
         private val englishSubject = Regex("\\b(chinese|math(?:s|ematics)?|english|p\\.?e\\.?)\\b", RegexOption.IGNORE_CASE)
 
+        fun fromTask(task: HomeworkTask): HomeworkSubject? {
+            val normalized = HomeworkTaskDetails.normalizeSubject(task.subject)
+            entries.firstOrNull { it.label == normalized }?.let { return it }
+            if (HomeworkTaskDetails.isCanonicalSubject(task.subject)) return null
+            return fromTitle(task.title)
+        }
+
         fun fromTitle(title: String): HomeworkSubject? {
             // Named subjects take priority over activity words such as “阅读”.
             explicitSubject.find(title)?.value?.let { label ->

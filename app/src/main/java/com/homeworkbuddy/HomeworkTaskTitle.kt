@@ -42,7 +42,7 @@ internal fun HomeworkTaskTitle(
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
 ) {
-    val subject = HomeworkSubject.fromTitle(task.title)
+    val subject = HomeworkSubject.fromTask(task)
     val color = when (subject) {
         HomeworkSubject.CHINESE -> Color(0xFFB33D48)
         HomeworkSubject.MATH -> Color(0xFF245DB3)

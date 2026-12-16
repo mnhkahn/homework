@@ -84,7 +84,7 @@ internal fun HomeworkTable(
     var progressExpanded by remember { mutableStateOf(false) }
     var subjectExpanded by remember { mutableStateOf(false) }
     val progressTasks = tasks.filter { progress.includes(it.tableGroup) }
-    val visibleTasks = progressTasks.filter { subject == null || HomeworkSubject.fromTitle(it.title) == subject }
+    val visibleTasks = progressTasks.filter { subject == null || HomeworkSubject.fromTask(it) == subject }
     val listState = rememberLazyListState()
     val hasRunningTasks = visibleTasks.any { it.tableStartedAt != null }
     var nowSeconds by remember { mutableLongStateOf(System.currentTimeMillis() / 1_000) }
@@ -131,7 +131,7 @@ internal fun HomeworkTable(
                             onClick = { subject = null; subjectExpanded = false },
                         )
                         HomeworkSubject.entries.forEach { option ->
-                            val count = progressTasks.count { HomeworkSubject.fromTitle(it.title) == option }
+                            val count = progressTasks.count { HomeworkSubject.fromTask(it) == option }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.table_filter_subject_count, stringResource(option.labelRes), count)) },
                                 onClick = { subject = option; subjectExpanded = false },
