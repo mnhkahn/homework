@@ -117,10 +117,9 @@ private class ParentPinStore(context: Context) {
         prefs.getLong("authenticated_until", 0L) > now
 
     fun markAuthenticated(now: Long = System.currentTimeMillis()) {
-        // A short session survives an Activity recreation while the local QR
-        // scanner owns the camera, but never turns the parent PIN into a
-        // permanent bypass.
-        prefs.edit().putLong("authenticated_until", now + 5 * 60_000L).apply()
+        // The session outlives sub-screens (scanner, system settings) and a quick
+        // exit/re-entry, so parents are not asked for the code on every step.
+        prefs.edit().putLong("authenticated_until", now + 10 * 60_000L).apply()
     }
 
     private fun hash(pin: String, salt: ByteArray): String {
@@ -135,19 +134,7 @@ class KioskSettingsActivity : FragmentActivity() {
         super.attachBaseContext(AppLocaleManager.wrapContext(newBase))
     }
 
-    var parentAuthRevision by mutableIntStateOf(0)
-        private set
     internal var recreatingForLocale = false
-
-    override fun onStop() {
-        if (!isChangingConfigurations && !recreatingForLocale && ParentTotpStore(this).configured) { ParentPinStore(this).clearSession(); parentAuthRevision++ }
-        super.onStop()
-    }
-
-    override fun onDestroy() {
-        if (isFinishing && ParentTotpStore(this).configured) ParentPinStore(this).clearSession()
-        super.onDestroy()
-    }
 
     override fun onResume() {
         super.onResume()
@@ -173,9 +160,7 @@ class KioskSettingsActivity : FragmentActivity() {
 private fun ParentGate(activity: KioskSettingsActivity) {
     val store = remember { ParentPinStore(activity) }
     val totp = remember { ParentTotpStore(activity) }
-    var authenticated by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(!totp.configured && store.isSessionValid()) }
-    val authRevision = activity.parentAuthRevision
-    LaunchedEffect(authRevision) { if (authRevision > 0 && !store.isSessionValid()) authenticated = false }
+    var authenticated by remember { mutableStateOf(store.isSessionValid()) }
     var useRecovery by remember { mutableStateOf(false) }
     var hasPin by remember { mutableStateOf(store.hasPin) }
     var pin by remember { mutableStateOf("") }
@@ -302,8 +287,11 @@ private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
     val openHistory = remember(openHistoryRevision) { TemporaryOpenHistory(activity).records() }
     val alarm = activity.getSystemService(AlarmManager::class.java)
     var screenshotAvailable by remember { mutableStateOf(ScreenCaptureService.available) }
+    var gatewayPaired by remember { mutableStateOf(TeacherDeviceStore.config(activity) != null) }
+    val gatewayConnection = rememberGatewayConnection()
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
         screenshotAvailable = ScreenCaptureService.available
+        gatewayPaired = TeacherDeviceStore.config(activity) != null
         openHistoryRevision++
         onPauseOrDispose { }
     }
@@ -416,21 +404,22 @@ private fun KioskSettingsScreen(activity: KioskSettingsActivity) {
             }
         }
         item {
+            val screenshotStatus = stringResource(when {
+                Build.VERSION.SDK_INT < 30 -> R.string.kiosk_screenshot_unsupported
+                screenshotAvailable -> R.string.kiosk_screenshot_connected
+                else -> R.string.kiosk_screenshot_disconnected
+            })
             Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFEAF4FF)), shape = RoundedCornerShape(20.dp)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.teacher_gateway_title), fontSize = 21.sp, fontWeight = FontWeight.Medium)
                     Text(stringResource(R.string.kiosk_gateway_desc), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(stringResource(if (screenshotAvailable) R.string.kiosk_screenshot_connected else R.string.kiosk_screenshot_disconnected), modifier = Modifier.padding(top = 10.dp))
-                    Text(stringResource(R.string.kiosk_screenshot_desc), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(enabled = Build.VERSION.SDK_INT >= 30, onClick = {
-                        policy.allowScreenshotSettings()
-                        runCatching { activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
-                            .onFailure {
-                                if (policy.isScreenshotSettingsAllowed) policy.revokeScreenshotSettings()
-                                message = activity.getString(R.string.kiosk_accessibility_open_error, it.message.orEmpty())
-                            }
-                    }) { Text(stringResource(R.string.teacher_configure_screenshot)) }
-                    Button(onClick = { activity.startActivity(Intent(activity, TeacherSettingsActivity::class.java)) }, modifier = Modifier.padding(top = 10.dp)) { Text(stringResource(R.string.kiosk_configure_gateway)) }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        GatewayStatusRow(gatewayLink(gatewayPaired, gatewayConnection))
+                        StatusDotRow(screenshotStatus, if (screenshotAvailable) Color(0xFF2E7D32) else MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Button(onClick = { activity.startActivity(Intent(activity, TeacherSettingsActivity::class.java)) }) {
+                        Text(stringResource(if (gatewayPaired) R.string.kiosk_manage_gateway else R.string.kiosk_pair_gateway))
+                    }
                 }
             }
         }

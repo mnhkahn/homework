@@ -91,8 +91,8 @@ object TeacherDeviceStore {
 
     fun pairingHint(context: Context): String =
         if (context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(REPAIR_REQUIRED, false))
-            "旧的本地网关绑定已停用，请用 cyeam device pair 生成新二维码后重新配对"
-        else "尚未配对独立网关，请用 cyeam device pair 生成配对二维码"
+            "旧的本地网关绑定已停用，请在家长网页重新配对"
+        else "尚未配对，请在家长网页的「学习平板」中开始配对"
 
 }
 
@@ -233,7 +233,7 @@ class TeacherConnectionService : Service() {
     override fun onDestroy() {
         stopped = true
         resetConnection(recreateWorker = false)
-        TeacherConnectionState.disconnected("李老师连接已停止")
+        TeacherConnectionState.disconnected("连接已停止")
         pollScheduler.shutdownNow()
         stopForeground(STOP_FOREGROUND_DETACH)
         super.onDestroy()
@@ -332,7 +332,7 @@ class TeacherConnectionService : Service() {
                 }
                 val body = JSONObject(text)
                 if (!TeacherPairing.isGateway(body)) {
-                    handlePollFailure(config, generation, "李老师连接协议不兼容")
+                    handlePollFailure(config, generation, "设备网关协议不兼容")
                     return
                 }
                 failureAttempts = 0
