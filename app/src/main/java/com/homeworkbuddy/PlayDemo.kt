@@ -47,7 +47,7 @@ internal class PlayDemo(private val context: Context) {
 
     companion object {
         const val BINDING_ID = "local-demo"
-        const val PRIVACY_URL = "https://homework-buddy-privacy.vercel.app/"
+        const val PRIVACY_URL = "https://blog.cyeam.com/homework/privacy/"
 
         fun enabled(context: Context): Boolean = BuildConfig.PLAY_DISTRIBUTION &&
             context.getSharedPreferences("play_demo", Context.MODE_PRIVATE).getBoolean("enabled", false)

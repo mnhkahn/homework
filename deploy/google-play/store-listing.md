@@ -8,7 +8,7 @@
 | 类别 | 教育 |
 | 定价 | 免费 |
 | 客服邮箱 | lichao@cyeam.com |
-| 隐私政策 | https://homework-buddy-privacy.vercel.app/ |
+| 隐私政策 | https://blog.cyeam.com/homework/privacy/ |
 | 广告 | 无 |
 | 内购和订阅 | 无 |
 

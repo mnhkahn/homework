@@ -19,7 +19,7 @@ AAB 生成在 `app/build/outputs/bundle/playRelease/`。每次上传前确认 AA
 
 - [商店信息](store-listing.md)包括名称、短文案、完整说明和客服邮箱。[商店素材](assets/)包含图标、宣传图和Android 16 手机模拟器截图。
 - [应用内容](app-content.md)包括可直接使用的英文审核步骤，以及数据安全和受众填报依据。
-- [隐私政策源文件](privacy/index.html)部署在 [公开隐私政策](https://homework-buddy-privacy.vercel.app/)。
+- [隐私政策源文件](privacy/index.html)部署在 [公开隐私政策](https://blog.cyeam.com/homework/privacy/)。
 - 真机封测请使用专用 Trello 私有看板及虚构作业。审核员也可以直接使用免登录示例，示例数据留在设备上。
 - 在 Play Console 选免费和封闭式测试，完成应用内容的各项申报、签名和测试者名单后送审。现时新个人开发者账号需要达到至少 12 名测试者连续加入该应用封测 14 天，才可申请正式发布权限。
 
