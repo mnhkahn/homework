@@ -356,14 +356,27 @@ jobs:
             echo "HAS_PLAY_SA=true" >> "$GITHUB_ENV"
           fi
 
-      - name: Publish AAB to Google Play
+      - name: Publish AAB to Google Play internal testing
+        id: play_internal
         if: env.HAS_PLAY_SA == 'true'
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.homeworkbuddy
           releaseFiles: app/build/outputs/bundle/playRelease/app-playRelease.aab
-          track: ${{ vars.PLAY_TRACK || 'internal' }}
+          track: internal
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
+          whatsNewDirectory: artifacts/whatsnew
+
+      - name: Publish AAB to Google Play closed testing
+        id: play_closed
+        if: env.HAS_PLAY_SA == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.homeworkbuddy
+          releaseFiles: app/build/outputs/bundle/playRelease/app-playRelease.aab
+          track: alpha
           status: ${{ vars.PLAY_RELEASE_STATUS || 'completed' }}
           whatsNewDirectory: artifacts/whatsnew
 
@@ -375,16 +388,17 @@ jobs:
           REPO: ${{ github.repository }}
           REF_NAME: ${{ github.ref_name }}
           STATUS: ${{ job.status }}
-          TRACK: ${{ vars.PLAY_TRACK || 'internal' }}
+          INTERNAL_STATUS: ${{ steps.play_internal.outcome }}
+          CLOSED_STATUS: ${{ steps.play_closed.outcome }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [ -z "$FEISHU_WEBHOOK_URL" ]; then
             exit 0
           fi
           if [ "$STATUS" = "success" ]; then
-            TEXT=$(printf '✅ %s Google Play (%s) 上传成功 %s (versionCode %s)\nRun: %s' "$REPO" "$TRACK" "$REF_NAME" "$PLAY_VERSION_CODE" "$RUN_URL")
+            TEXT=$(printf '✅ %s Google Play 上传成功 %s (versionCode %s)\n内部测试 (internal): %s\n封闭测试 (alpha): %s\nRun: %s' "$REPO" "$REF_NAME" "$PLAY_VERSION_CODE" "$INTERNAL_STATUS" "$CLOSED_STATUS" "$RUN_URL")
           else
-            TEXT=$(printf '❌ %s Google Play (%s) 上传失败 %s\nRun: %s' "$REPO" "$TRACK" "$REF_NAME" "$RUN_URL")
+            TEXT=$(printf '❌ %s Google Play 上传失败 %s\n内部测试 (internal): %s\n封闭测试 (alpha): %s\nRun: %s' "$REPO" "$REF_NAME" "$INTERNAL_STATUS" "$CLOSED_STATUS" "$RUN_URL")
           fi
           PAYLOAD=$(jq -cn --arg t "$TEXT" '{msg_type:"text",content:{text:$t}}')
           curl -sf -X POST "$FEISHU_WEBHOOK_URL" \
